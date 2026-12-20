@@ -28,4 +28,4 @@ Glossa kullanıcılarının paylaştığı Türkçe çeviri paketleri.
 - `glossa_kapak.png`: Depo ayarlarındaki **Social preview** görseli.
 
 ## Hesapsız gönderim
-Glossa'daki **Yayınla** düğmesi paketleri `sunucu/` klasöründeki küçük Cloudflare sunucusu üzerinden gönderir; gönderenlerin GitHub hesabı gerekmez. Kurulum: [sunucu/README.md](sunucu/README.md).
+Glossa'daki **Yayınla** düğmesi paketleri `sunucu/` klasöründeki küçük gönderim noktası (PHP, hosting'de çalışır) üzerinden gönderir; gönderenlerin GitHub hesabı gerekmez. Kurulum: [sunucu/README.md](sunucu/README.md).

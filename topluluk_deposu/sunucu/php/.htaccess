@@ -1,0 +1,5 @@
+# ayar.php dışarıdan okunamasın (PHP olarak zaten çalışır ama yine de kapalı tutalım)
+<Files "ayar.php">
+    Require all denied
+</Files>
+Options -Indexes
