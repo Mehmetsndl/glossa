@@ -40,7 +40,7 @@ namespace GlossaTranslate
          _batch = Clamp( context.GetOrCreateSetting( "Glossa", "MaxTranslationsPerRequest", 40 ), 1, 200 );
          // Tek istek: yapay zekâ çevirirken yeni metinler kuyrukta birikir, sonraki pakete birlikte biner
          _concurrency = Clamp( context.GetOrCreateSetting( "Glossa", "MaxConcurrency", 1 ), 1, 8 );
-         var delay = context.GetOrCreateSetting( "Glossa", "BatchDelay", 0.25f );   // kuyruk dolsun diye kısa bekleme
+         var delay = context.GetOrCreateSetting( "Glossa", "BatchDelay", 0.15f );   // kuyruk dolsun diye kısa bekleme
 
          if( string.IsNullOrEmpty( _url ) ) throw new EndpointInitializationException( "Glossa: Url ayarı boş." );
          var uri = new Uri( _url );

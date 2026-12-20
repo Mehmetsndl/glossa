@@ -2,6 +2,10 @@
 
 Yeni sürüm çıkarırken en üste `## 0.x.y` başlığıyla ekle; bu bölüm GitHub sürüm açıklaması ve programdaki "Yenilikler" penceresi olur.
 
+## 0.3.7
+- Oyun içi çeviri hızlandı: toplu gelen metinler 10'arlık paketler halinde aynı anda çevrilir ve yapay zekânın “düşünme” adımı kapalıdır. Yazılar ekrana çok daha çabuk gelir.
+- Kayıt sayfasında her paketin kaç saniyede çevrildiği yazar.
+
 ## 0.3.6
 - Tek harfler, sayılar, tuş adları (E, F12, LMB, Ctrl+S) ve kısa kodlar (x22, A1, 4K) artık yapay zekâya gönderilmez ve kayıtta görünmez.
 

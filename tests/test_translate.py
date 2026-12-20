@@ -181,3 +181,38 @@ def test_letters_numbers_keys_are_not_sent():
         assert not n(t), t
     for t in ["Go", "OK", "Exit", "Start Game", "Press E", "Level 5", "x2 Speed", "SAGLIK VE TEMIZLIK"]:
         assert n(t), t
+
+
+def test_live_mode_splits_parallel_and_disables_thinking(tmp_path):
+    import threading
+    import time as _t
+    from oyunceviri.config import DEFAULTS
+    import copy
+    from oyunceviri.translate import Translator
+
+    class B:
+        supports_effort = True
+
+        def __init__(self):
+            self.calls, self.lock, self.active, self.peak = [], threading.Lock(), 0, 0
+
+        def translate_batch(self, items, terms, context=None, effort=None):
+            with self.lock:
+                self.calls.append((len(items), effort))
+                self.active += 1
+                self.peak = max(self.peak, self.active)
+            _t.sleep(0.05)
+            with self.lock:
+                self.active -= 1
+            return {k: "TR " + v for k, v in items.items()}
+
+    cfg = copy.deepcopy(DEFAULTS)
+    b = B()
+    tr = Translator(cfg, tmp_path, backend=b)
+    out = tr.translate_many([f"Item number {i}" for i in range(40)], live=True)
+    assert all(o.startswith("TR ") for o in out)
+    assert [n for n, _ in b.calls] == [10, 10, 10, 10] and all(e == "none" for _, e in b.calls)
+    assert b.peak >= 2
+    b.calls.clear()
+    tr.translate_many(["Another plain sentence"])
+    assert b.calls == [(1, None)]

@@ -6,4 +6,4 @@
   3. Ekran çevirisi (OCR)    - her oyunda çalışır, oyuna dokunmaz
 """
 
-__version__ = "0.3.6"  # artırıp main'e gönderince GitHub Actions yeni sürümü yayınlar
+__version__ = "0.3.7"  # artırıp main'e gönderince GitHub Actions yeni sürümü yayınlar

@@ -219,6 +219,8 @@ class OpenAICompatible(_ThreadSessions):
                                   ("max_tokens", None)):
                     if key in body and key in payload:
                         payload.pop(key)
+                        if key == "reasoning_effort":
+                            self.effort_unsupported = True     # bu modelde bir daha gönderme
                         if attr:
                             setattr(self, attr, None if attr != "json_mode" else False)
                         dropped = True
@@ -261,7 +263,7 @@ class OpenAICompatible(_ThreadSessions):
     def translate_batch(self, items, terms, context=None, effort: str | None = None):
         user = build_user_prompt(items, terms, context)
         payload = self._payload(user)
-        if effort and "reasoning_effort" in payload:
+        if effort and not getattr(self, "effort_unsupported", False):
             if effort in ("none", "off", "kapali"):
                 payload["reasoning_effort"] = "none"
             else:

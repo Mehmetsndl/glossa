@@ -41,7 +41,11 @@ class Translator:
         self.bulk_batch_size = int(c.get("toplu_paket_boyutu", 120))
         self.bulk_batch_chars = int(c.get("toplu_paket_karakter", 9000))
         self.bulk_effort = c.get("toplu_dusunme", "none")
+        # Oyun içi (canlı) çeviri: küçük paketler paralel gider, model düşünmez -> yazılar çabuk gelir
+        self.live_batch_size = int(c.get("canli_paket_boyutu", 10))
+        self.live_workers = int(c.get("canli_es_zamanli", 4))
         self._bulk = False
+        self._mode = threading.local()       # bu iş parçacığındaki çağrının düşünme ayarı
         self.backend = backend or make_backend(cfg)
         self.cache = Cache(self.profile / "onbellek.sqlite", f"{self.src}-{self.dst}")
         self._ensure_templates()
@@ -87,6 +91,7 @@ class Translator:
         workers: int = 1,
         keep_failed: bool = True,
         bulk: bool = False,
+        live: bool = False,
     ) -> list:
         """Metin listesini çevirir. Çevrilemeyen satırlar orijinal haliyle döner
         (keep_failed=False ise None döner; strict=True ise motor hatasında
@@ -115,11 +120,17 @@ class Translator:
         if progress:
             progress(0, total)
         self._bulk = bulk
-        batches = list(self._batches(todo, bulk))
+        effort = self.bulk_effort if (bulk or live) else None
+        if live:
+            workers = max(workers, self.live_workers)
+            batches = [todo[i:i + self.live_batch_size] for i in range(0, len(todo), self.live_batch_size)]
+        else:
+            batches = list(self._batches(todo, bulk))
         progress_lock = threading.Lock()
 
         def run(batch: list[str]) -> None:
             nonlocal done
+            self._mode.effort = effort
             translated = self._translate_batch(batch, context, strict)
             ok = {k: v for k, v in translated.items() if v is not None}
             self.cache.put_many(ok)
@@ -198,8 +209,9 @@ class Translator:
         terms = self.glossary.matching([p.original for p in prot.values()])
         self._stat("istek")
         try:
-            if self._bulk and getattr(self.backend, "supports_effort", False):
-                reply = self.backend.translate_batch(items, terms, context, effort=self.bulk_effort)
+            effort = getattr(self._mode, "effort", None) or (self.bulk_effort if self._bulk else None)
+            if effort and getattr(self.backend, "supports_effort", False):
+                reply = self.backend.translate_batch(items, terms, context, effort=effort)
             else:
                 reply = self.backend.translate_batch(items, terms, context)
         except TranslationError as e:

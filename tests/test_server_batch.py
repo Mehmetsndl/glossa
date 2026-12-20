@@ -13,7 +13,7 @@ class FakeTr:
         self.stats = {"onbellek": 0}
         self.calls = []
 
-    def translate_many(self, texts, strict=False, keep_failed=True):
+    def translate_many(self, texts, strict=False, keep_failed=True, **kw):
         self.calls.append(list(texts))
         return [None if t == "KÖTÜ" else "TR:" + t for t in texts]
 

@@ -48,7 +48,7 @@ def make_handler(translator: Translator, log, state: dict):
                 if not text.strip():
                     return self._send(200, text)
                 try:
-                    out = translator.translate(text, strict=True, keep_failed=False)
+                    out = translator.translate_many([text], strict=True, keep_failed=False, live=True)[0]
                 except Exception as e:  # noqa: BLE001 - oyuna asla çökme göndermeyelim
                     out, err = None, str(e)
                 else:
@@ -78,8 +78,9 @@ def make_handler(translator: Translator, log, state: dict):
             state["toplu"] = state.get("toplu", 0) + 1
             state["metin"] = state.get("metin", 0) + len(texts)
             before = translator.stats.get("onbellek", 0)
+            t0 = time.time()
             try:
-                out = translator.translate_many(texts, strict=True, keep_failed=False)
+                out = translator.translate_many(texts, strict=True, keep_failed=False, live=True)
                 for i, t in enumerate(out):       # paket içinde düşenleri bir kez tek tek dene
                     if t is None:
                         out[i] = translator.translate(texts[i], strict=True, keep_failed=False)
@@ -102,8 +103,8 @@ def make_handler(translator: Translator, log, state: dict):
             real = [i for i, t in enumerate(texts) if needs_translation(t)]
             if real:      # sayı, tek harf, tuş adı gibi çevrilmeyen satırları kayda yazma
                 i = real[0]
-                log(f"  {len(real)} satır tek istekte çevrildi" + (f" ({hits} önbellekten)" if hits else "")
-                    + f": {_short(texts[i], 40)} -> {_short(out[i], 40)}")
+                log(f"  {len(real)} satır {time.time() - t0:.1f} sn'de çevrildi"
+                    + (f" ({hits} önbellekten)" if hits else "") + f": {_short(texts[i], 40)} -> {_short(out[i], 40)}")
             body = "".join(base64.b64encode(t.encode("utf-8")).decode() + "\n" for t in out)
             return self._send(200, body)
 
