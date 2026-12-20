@@ -86,11 +86,17 @@ def make_handler(translator: Translator, log, state: dict):
                 state["hata"] += 1
                 log(f"  ! {len(texts)} satırlık paket çevrilemedi: {e}")
                 return self._send(500, "translation failed")
-            failed = [texts[i] for i, t in enumerate(out) if t is None]
-            if failed:
+            failed = [i for i, t in enumerate(out) if t is None]
+            if failed and len(failed) == len(texts):
                 state["hata"] += 1
-                log(f"  ! {len(failed)} satır çevrilemedi (değişkenler/etiketler korunamadı): {_short(failed[0])}")
+                log(f"  ! {len(texts)} satır çevrilemedi (değişkenler/etiketler korunamadı): {_short(texts[0])}")
                 return self._send(500, "translation failed")
+            if failed:   # tek satır yüzünden tüm paketi düşürme; XUnity toplu gönderimi 60 sn kapatırdı
+                state["hata"] += 1
+                log(f"  ! {len(failed)} satır İngilizce bırakıldı (değişkenler/etiketler korunamadı): "
+                    f"{_short(texts[failed[0]])}")
+                for i in failed:
+                    out[i] = texts[i]
             hits = translator.stats.get("onbellek", 0) - before
             log(f"  {len(texts)} satır tek istekte çevrildi" + (f" ({hits} önbellekten)" if hits else "")
                 + f": {_short(texts[0], 40)} -> {_short(out[0], 40)}")

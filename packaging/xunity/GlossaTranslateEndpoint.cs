@@ -8,6 +8,7 @@
 // Yanıt: aynı sırayla her satırda bir çeviri (UTF-8, base64)
 
 using System;
+using System.Reflection;
 using System.Text;
 using XUnity.AutoTranslator.Plugin.Core.Endpoints;
 using XUnity.AutoTranslator.Plugin.Core.Endpoints.Http;
@@ -19,7 +20,7 @@ namespace GlossaTranslate
    {
       private string _url;
       private int _batch = 40;
-      private int _concurrency = 2;
+      private int _concurrency = 1;
 
       public override string Id => "GlossaTranslate";
 
@@ -33,13 +34,30 @@ namespace GlossaTranslate
       {
          _url = context.GetOrCreateSetting( "Glossa", "Url", "http://127.0.0.1:5005/toplu" );
          _batch = Clamp( context.GetOrCreateSetting( "Glossa", "MaxTranslationsPerRequest", 40 ), 1, 200 );
-         _concurrency = Clamp( context.GetOrCreateSetting( "Glossa", "MaxConcurrency", 2 ), 1, 8 );
+         // Tek istek: yapay zekâ çevirirken yeni metinler kuyrukta birikir, sonraki pakete birlikte biner
+         _concurrency = Clamp( context.GetOrCreateSetting( "Glossa", "MaxConcurrency", 1 ), 1, 8 );
          var delay = context.GetOrCreateSetting( "Glossa", "BatchDelay", 0.25f );   // kuyruk dolsun diye kısa bekleme
 
          if( string.IsNullOrEmpty( _url ) ) throw new EndpointInitializationException( "Glossa: Url ayarı boş." );
          context.DisableCertificateChecksFor( new Uri( _url ).Host );
          context.SetTranslationDelay( Math.Max( 0.1f, Math.Min( 2f, delay ) ) );
          context.DisableSpamChecks();
+         RaiseBatchBudget();
+      }
+
+      // XUnity toplu istekleri ilk 50'den sonra 30 saniyede bire düşürür. Yerel sunucuya istek atarken
+      // buna gerek yok; ayar iç (internal) olduğu için yansıma ile yükseltilir. Olmazsa sessizce geçer.
+      private static void RaiseBatchBudget()
+      {
+         try
+         {
+            var t = typeof( HttpEndpoint ).Assembly.GetType( "XUnity.AutoTranslator.Plugin.Core.Configuration.Settings" );
+            var f = t?.GetField( "MaxAvailableBatchOperations", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic );
+            if( f != null && f.FieldType == typeof( int ) && (int)f.GetValue( null ) < 1000000 ) f.SetValue( null, 1000000 );
+         }
+         catch
+         {
+         }
       }
 
       public override void OnCreateRequest( IHttpRequestCreationContext context )

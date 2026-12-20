@@ -86,7 +86,7 @@ def xunity_settings(cfg: dict) -> dict[str, dict[str, str]]:
         "Glossa": {
             "Url": f"http://127.0.0.1:{port}/toplu",
             "MaxTranslationsPerRequest": str(int(u.get("toplu_boyut", 40))),
-            "MaxConcurrency": "2",
+            "MaxConcurrency": "1",
             "BatchDelay": "0.25",
         },
         "Behaviour": behaviour,

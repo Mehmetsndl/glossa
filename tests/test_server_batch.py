@@ -39,7 +39,10 @@ def test_batch_endpoint_roundtrip():
         out = [base64.b64decode(x).decode() for x in r.text.splitlines()]
         assert out == ["TR:" + t for t in texts]
         assert tr.calls == [texts]                      # tek çağrıda hepsi
-        assert _post(8793, ["Play", "KÖTÜ"]).status_code == 500
+        r = _post(8793, ["Play", "KÖTÜ"])               # tek kötü satır paketi düşürmez
+        assert r.status_code == 200
+        assert [base64.b64decode(x).decode() for x in r.text.splitlines()] == ["TR:Play", "KÖTÜ"]
+        assert _post(8793, ["KÖTÜ"]).status_code == 500
     finally:
         stop.set()
 
@@ -50,3 +53,12 @@ def test_settings_use_batch_plugin_with_fallback():
     assert s["Service"] == {"Endpoint": "GlossaTranslate", "FallbackEndpoint": "CustomTranslate"}
     assert s["Glossa"]["Url"] == "http://127.0.0.1:5005/toplu"
     assert int(s["Glossa"]["MaxTranslationsPerRequest"]) >= 20
+
+
+def test_existing_ini_value_is_updated(tmp_path):
+    from oyunceviri.modes.unity_hook import update_ini
+    ini = tmp_path / "AutoTranslatorConfig.ini"
+    ini.write_text("[Glossa]\nMaxConcurrency=2\nUrl=x\n\n[Service]\nEndpoint=CustomTranslate\n", encoding="utf-8")
+    update_ini(ini, {"Glossa": {"MaxConcurrency": "1"}, "Service": {"Endpoint": "GlossaTranslate"}})
+    t = ini.read_text(encoding="utf-8")
+    assert "MaxConcurrency=1" in t and "MaxConcurrency=2" not in t and "Endpoint=GlossaTranslate" in t

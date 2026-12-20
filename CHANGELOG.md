@@ -2,6 +2,12 @@
 
 Yeni sürüm çıkarırken en üste `## 0.x.y` başlığıyla ekle; bu bölüm GitHub sürüm açıklaması ve programdaki "Yenilikler" penceresi olur.
 
+## 0.3.4
+- Oyun içi çeviride toplu gönderim düzeltildi: metinler tek tek değil, biriktirilip paket halinde gider.
+- XUnity'nin toplu gönderim kotası (ilk 50 istekten sonra 30 saniyede bir) kaldırıldı.
+- Paketteki tek bir sorunlu satır artık toplu gönderimi 1 dakika kapatmıyor; o satır İngilizce kalır, gerisi çevrilir.
+- “x22”, “hagi.exe”, “12:30” gibi çevrilecek bir şey olmayan metinler yapay zekâya gönderilmez.
+
 ## 0.3.3
 - Unity oyun içi çevirisi artık metinleri tek tek değil, 40'a kadar toplu olarak gönderiyor: menüler ve diyaloglar çok daha hızlı çevrilir, çok daha az istek harcanır.
 - Daha önce kurulmuş oyunlar bir sonraki “Başlat”ta toplu gönderime kendiliğinden geçer.

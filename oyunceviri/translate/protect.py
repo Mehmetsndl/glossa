@@ -71,7 +71,10 @@ def needs_translation(text: str) -> bool:
     if not _LETTER_RE.search(stripped):
         return False
     s = text.strip()
-    if re.fullmatch(r"[\w\-./\\]+\.(?:png|jpg|wav|ogg|mp3|json|txt|uasset|prefab|asset|mat|dds|tga)", s, re.I):
+    if re.fullmatch(r"[\w\-./\\]+\.(?:png|jpg|wav|ogg|mp3|json|txt|uasset|prefab|asset|mat|dds|tga|exe|dll|bat|"
+                    r"ini|cfg|log|xml|csv|bin|dat)", s, re.I):
+        return False
+    if re.fullmatch(r"[xX×#]?\s?[\d.,:%+\-]+[xXkKmM%]?", s):   # x22, #3, 3x, 12:30, +5%, 1.2k
         return False
     if re.fullmatch(r"https?://\S+", s):
         return False
