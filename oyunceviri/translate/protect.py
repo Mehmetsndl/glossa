@@ -62,6 +62,11 @@ def protect(text: str) -> Protected:
     return Protected(text, PROTECT_RE.sub(repl, text), tokens)
 
 
+_KEYS = {"LMB", "RMB", "MMB", "ESC", "TAB", "CTRL", "ALT", "SHIFT", "ENTER", "WASD", "SPACE", "DEL", "INS", "HOME",
+         "END", "PGUP", "PGDN", "CAPS", "LB", "RB", "LT", "RT", "LS", "RS", "HP", "MP", "XP", "SP", "FPS", "UI", "ID",
+         "PC", "NPC", "AI", "DLC", "FOV", "HDR", "VSYNC", "DLSS", "FSR", "TAA", "FXAA", "SSAO", "RGB", "USB", "VR"}
+
+
 def needs_translation(text: str) -> bool:
     """Harf içermeyen, sadece değişken/etiketten oluşan veya dosya yolu gibi duran
     metinleri çevirmeye gerek yok."""
@@ -75,6 +80,14 @@ def needs_translation(text: str) -> bool:
                     r"ini|cfg|log|xml|csv|bin|dat)", s, re.I):
         return False
     if re.fullmatch(r"[xX×#]?\s?[\d.,:%+\-]+[xXkKmM%]?", s):   # x22, #3, 3x, 12:30, +5%, 1.2k
+        return False
+    letters = _LETTER_RE.findall(stripped)
+    if len(letters) == 1:                                       # A, E, 5 E, [Q], (B)
+        return False
+    if " " not in s and len(s) <= 6 and re.search(r"\d", s):   # A1, F12, B2, LV5, 1st, 4K
+        return False
+    if s.upper() in _KEYS or re.fullmatch(r"(?:[A-Z]{1,5}\s?\+\s?)+[A-Z0-9]{1,5}", s) or re.fullmatch(
+            r"(?:(?:ctrl|alt|shift|cmd|win|fn)\s*\+\s*)+\w{1,6}", s, re.I):          # LMB, ESC, CTRL+S, Ctrl + Shift + S
         return False
     if re.fullmatch(r"https?://\S+", s):
         return False

@@ -2,6 +2,9 @@
 
 Yeni sürüm çıkarırken en üste `## 0.x.y` başlığıyla ekle; bu bölüm GitHub sürüm açıklaması ve programdaki "Yenilikler" penceresi olur.
 
+## 0.3.6
+- Tek harfler, sayılar, tuş adları (E, F12, LMB, Ctrl+S) ve kısa kodlar (x22, A1, 4K) artık yapay zekâya gönderilmez ve kayıtta görünmez.
+
 ## 0.3.5
 - Oyun içi çeviri: Glossa'yı oyun açıkken başlatınca artık oyunu yeniden açmak gerekmiyor. Glossa kapalıyken oyun hata vermez, bekler; Glossa açılınca çeviri kaldığı yerden sürer.
 - Oyunun bir kez yeniden açılması gerçekten gerekiyorsa (ayarlar değiştiyse) Glossa bunu açıkça söyler.

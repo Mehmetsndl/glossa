@@ -173,3 +173,11 @@ def test_truncated_reply_is_split_not_retried_one_by_one(tmp_path, cfg):
     assert out == ["TR:" + x for x in texts]
     assert b.calls <= 8
     assert set(b.efforts) == {"none"}
+
+
+def test_letters_numbers_keys_are_not_sent():
+    from oyunceviri.translate.protect import needs_translation as n
+    for t in ["A", "E", "[Q]", "x22", "F12", "A1", "4K", "LMB", "ESC", "CTRL+S", "Ctrl + Shift + S", "12", "hagi.exe"]:
+        assert not n(t), t
+    for t in ["Go", "OK", "Exit", "Start Game", "Press E", "Level 5", "x2 Speed", "SAGLIK VE TEMIZLIK"]:
+        assert n(t), t

@@ -20,6 +20,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 from ..translate import Translator
+from ..translate.protect import needs_translation
 
 
 def make_handler(translator: Translator, log, state: dict):
@@ -98,8 +99,11 @@ def make_handler(translator: Translator, log, state: dict):
                 for i in failed:
                     out[i] = texts[i]
             hits = translator.stats.get("onbellek", 0) - before
-            log(f"  {len(texts)} satır tek istekte çevrildi" + (f" ({hits} önbellekten)" if hits else "")
-                + f": {_short(texts[0], 40)} -> {_short(out[0], 40)}")
+            real = [i for i, t in enumerate(texts) if needs_translation(t)]
+            if real:      # sayı, tek harf, tuş adı gibi çevrilmeyen satırları kayda yazma
+                i = real[0]
+                log(f"  {len(real)} satır tek istekte çevrildi" + (f" ({hits} önbellekten)" if hits else "")
+                    + f": {_short(texts[i], 40)} -> {_short(out[i], 40)}")
             body = "".join(base64.b64encode(t.encode("utf-8")).decode() + "\n" for t in out)
             return self._send(200, body)
 
