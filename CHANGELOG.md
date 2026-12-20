@@ -2,6 +2,13 @@
 
 Yeni sürüm çıkarırken en üste `## 0.x.y` başlığıyla ekle; bu bölüm GitHub sürüm açıklaması ve programdaki "Yenilikler" penceresi olur.
 
+## 0.4.0
+- **Tek düğme:** Oyun sayfasında artık büyük bir “Türkçeleştir” düğmesi var. Glossa oyunun motorunu tanıyıp en iyi yöntemi kendisi seçer; diğer yöntemler “Diğer yöntemler” altında.
+- **Unreal oyunlarında oyun içi çeviri (deneysel):** UE4SS ile arayüz yazıları oyunun içinde Türkçeleşir; dosya yamasının kaçırdığı menüleri tamamlar.
+- **RPG Maker MV/MZ desteği:** Diyaloglar (mesaj kutusu bütünüyle), seçenekler, eşyalar, yetenekler, düşmanlar, sistem terimleri ve harita adları toplu çevrilir.
+- **Ren'Py desteği:** Görsel romanlarda diyalog, seçenek ve menüler oyunun içinde Türkçeleşir; bir kez çevrilen yazı sonra Glossa kapalıyken de Türkçe görünür.
+- RPG Maker ve Ren'Py'ın renk, isim ve biçim kodları çeviride bozulmaz.
+
 ## 0.3.8
 - Ekran çevirisi hızlandı: ekranı okuma artık çevirinin bitmesini beklemiyor, çeviri arka planda yapılıyor; hızlı mod (paralel, düşünmesiz) ekran çevirisinde de açık.
 - Harf harf ya da satır satır beliren altyazılar yarım çevrilmiyor: yazı oturunca bir kez, tamamıyla çevrilir. Tamamlanmış görünen cümlelerin çevirisi önceden başlar.

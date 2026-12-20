@@ -58,7 +58,8 @@ class GameInfo:
     root: Path
     name: str
     exe: Path | None = None
-    engine: str = "bilinmiyor"           # unity | unreal | bilinmiyor
+    engine: str = "bilinmiyor"           # unity | unreal | renpy | rpgmaker | godot | bilinmiyor
+    game_data: Path | None = None        # Ren'Py "game" klasörü / RPG Maker "data" klasörü
     unity_backend: str | None = None     # mono | il2cpp
     unity_data: Path | None = None
     arch: str | None = None              # x64 | x86
@@ -78,15 +79,20 @@ class GameInfo:
         """Oyunun .exe dosyasının bulunduğu klasör (Unity modları buraya kurulur)."""
         return self.exe.parent if self.exe else self.root
 
+    @property
+    def live_supported(self) -> bool:
+        """Oyun içi (canlı) çeviri bu motorda var mı?"""
+        return self.engine in ("unity", "unreal", "renpy")
+
     def available_modes(self) -> dict[str, str]:
         """mod -> kullanılamıyorsa neden ('' = kullanılabilir)"""
         ac = ", ".join(sorted(set(self.anticheat)))
         modes = {"hook": "", "dosya": "", "ocr": ""}
         if self.anticheat:     # anti-cheat oyuna eklenti yüklenmesine izin vermez
             modes["hook"] = f"{ac} oyuna eklenti yüklenmesine izin vermiyor; dosya yamasını ya da ekran çevirisini kullan"
-        elif self.engine != "unity":
-            modes["hook"] = "sadece Unity oyunlarında çalışır"
-        elif self.has_melonloader:
+        elif not self.live_supported:
+            modes["hook"] = "bu oyun motorunda yok (Unity, Unreal ve Ren'Py oyunlarında çalışır)"
+        elif self.engine == "unity" and self.has_melonloader:
             modes["hook"] = "oyunda MelonLoader kurulu, BepInEx ile çakışır"
         if not (self.unreal_paks or self.text_files):
             modes["dosya"] = "çevrilebilir dil dosyası bulunamadı"
@@ -94,7 +100,9 @@ class GameInfo:
 
     def recommended_mode(self) -> str:
         modes = self.available_modes()
-        for m in ("hook", "dosya", "ocr"):
+        # Unreal'da dosya yaması daha güvenli ve eksiksiz; canlı çeviri onu tamamlar
+        order = ("dosya", "hook", "ocr") if self.engine in ("unreal", "rpgmaker") else ("hook", "dosya", "ocr")
+        for m in order:
             if not modes[m]:
                 return m
         return "ocr"
@@ -103,7 +111,7 @@ class GameInfo:
         lines = [f"Oyun        : {self.name}", f"Klasör      : {self.root}"]
         if self.exe:
             lines.append(f"Çalıştırılabilir: {self.exe.name} ({self.arch or '?'})")
-        eng = {"unity": "Unity", "unreal": "Unreal Engine", "bilinmiyor": "Bilinmiyor"}[self.engine]
+        eng = ENGINE_NAMES[self.engine]
         if self.engine == "unity" and self.unity_backend:
             eng += f" ({self.unity_backend.upper()})"
         if self.engine == "unreal":
@@ -121,6 +129,13 @@ class GameInfo:
             lines.append("MelonLoader : kurulu")
         lines += [f"Not         : {n}" for n in self.notes]
         return "\n".join(lines)
+
+
+ENGINE_NAMES = {"unity": "Unity", "unreal": "Unreal Engine", "renpy": "Ren'Py", "rpgmaker": "RPG Maker",
+                "godot": "Godot", "bilinmiyor": "Bilinmiyor"}
+
+RPGM_FILES = re.compile(r"^(Map\d{3}|CommonEvents|Troops|Items|Weapons|Armors|Skills|States|Actors|Classes|Enemies|"
+                        r"System)\.json$", re.I)
 
 
 def pe_arch(exe: Path) -> str | None:
@@ -220,8 +235,11 @@ def detect(root: Path | str) -> GameInfo:
                     info.text_files.append(fp)
 
     info.anticheat_files = info.anticheat_files[:20]
+    _detect_other_engines(root, info)
 
-    if unity_candidates:
+    if info.engine in ("renpy", "rpgmaker", "godot"):
+        pass
+    elif unity_candidates:
         info.engine = "unity"
         exe, data = sorted(unity_candidates, key=lambda c: len(c[0].parts))[0]
         info.exe, info.unity_data = exe, data
@@ -250,6 +268,23 @@ def detect(root: Path | str) -> GameInfo:
         info.notes.append(f"{len(info.text_files)} dil dosyası bulundu, ilk 200'ü kullanılacak.")
         info.text_files = info.text_files[:200]
     return info
+
+
+def _detect_other_engines(root: Path, info: GameInfo) -> None:
+    """Ren'Py, RPG Maker MV/MZ ve Godot oyunlarını tanır."""
+    for base in (root, *[d for d in root.iterdir() if d.is_dir()][:20]):
+        if (base / "renpy").is_dir() and (base / "game").is_dir():
+            info.engine, info.game_data = "renpy", base / "game"
+            return
+        for data in (base / "www" / "data", base / "data"):
+            if (data / "System.json").is_file() and ((base / "js").is_dir() or (base / "www" / "js").is_dir()):
+                info.engine, info.game_data = "rpgmaker", data
+                files = sorted(f for f in data.iterdir() if RPGM_FILES.match(f.name))
+                info.text_files = [f for f in info.text_files if f.parent != data] + files
+                return
+        if any(base.glob("*.pck")) or (base / "project.godot").is_file():
+            info.engine = "godot"
+            return
 
 
 def _size(p: Path) -> int:

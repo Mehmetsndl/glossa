@@ -368,6 +368,9 @@ class KvFormat(Format):
 
 
 def format_for(path: str | Path) -> Format | None:
+    from .rpgmaker import RpgMakerFormat, is_rpgmaker_path
+    if is_rpgmaker_path(str(path)):
+        return RpgMakerFormat(str(path))
     ext = Path(path).suffix.lower()
     return {
         ".locres": LocresFormat(),

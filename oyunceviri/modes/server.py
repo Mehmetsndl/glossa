@@ -117,9 +117,13 @@ def _short(s: str, n: int = 60) -> str:
 
 
 def run_server(translator: Translator, port: int, log=print, stop_event: threading.Event | None = None,
-               no_request_hint_sn: int = 240, state: dict | None = None) -> None:
+               no_request_hint_sn: int = 240, state: dict | None = None, watch_dir=None) -> None:
     state = state if state is not None else {}
     state.update({"istek": 0, "hata": 0, "son_istek": 0.0, "baslangic": time.time()})
+    if watch_dir is not None:          # Unreal modu dosya üzerinden haberleşir
+        from .unreal_hook import watch
+        threading.Thread(target=watch, args=(watch_dir, translator, log, stop_event or threading.Event(), state),
+                         daemon=True).start()
     try:
         httpd = ThreadingHTTPServer(("127.0.0.1", port), make_handler(translator, log, state))
     except OSError as e:

@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox,
                                QVBoxLayout, QWidget)
 
 from .. import __version__
+from ..detect import ENGINE_NAMES
 from ..config import (APP_DIR, CONFIG_PATH, RES_DIR, ConfigError, forget_game, load_config, profile_dir, recent_games,
                       remember_game, set_config_value, slugify)
 from . import theme
@@ -165,7 +166,8 @@ class MethodCard(QFrame):
         self.pill_holder = QHBoxLayout()
         head.addLayout(self.pill_holder)
         lay.addLayout(head)
-        lay.addWidget(label(desc, "muted", wrap=True))
+        self.desc = label(desc, "muted", wrap=True)
+        lay.addWidget(self.desc)
         self.status = label("", "small", wrap=True)
         self.status.hide()
         lay.addWidget(self.status)
@@ -206,6 +208,8 @@ class MethodCard(QFrame):
             self.status.hide()
 
     def set_status(self, text: str, color: str | None = None, persist: bool = False) -> None:
+        if getattr(self, "on_status", None):
+            self.on_status(self, text, color)
         self.status.setText(text)
         self.status.setStyleSheet(f"color: {color};" if color else "")
         self.status.setProperty("persist", persist)
@@ -351,10 +355,36 @@ class GamesPage(QWidget):
         hc.addLayout(row)
         lay.addWidget(self.hero)
 
-        self.online = QCheckBox("Bu oyunu çevrimiçi / çok oyunculu oynuyorum  (oyun dosyalarına hiç dokunulmaz)")
+        # --- tek düğme: Glossa yöntemi kendisi seçer
+        self.action = QFrame()
+        self.action.setObjectName("actionCard")
+        al = QHBoxLayout(self.action)
+        al.setContentsMargins(26, 22, 22, 22)
+        al.setSpacing(20)
+        av = QVBoxLayout()
+        av.setSpacing(4)
+        self.act_eyebrow = label("", "heroEyebrow")
+        self.act_title = label("", "actionTitle")
+        self.act_desc = label("", "muted", wrap=True)
+        self.act_status = label("", "small", wrap=True)
+        self.act_status.hide()
+        for w in (self.act_eyebrow, self.act_title, self.act_desc, self.act_status):
+            av.addWidget(w)
+        al.addLayout(av, 1)
+        self.act_btn = button("Türkçeleştir", "bigPrimary", self.do_recommended)
+        self.act_btn.setMinimumWidth(200)
+        al.addWidget(self.act_btn, 0, Qt.AlignVCenter)
+        lay.addWidget(self.action)
+
+        self.more_btn = button("Diğer yöntemler  ▾", "link", self._toggle_more)
+        lay.addWidget(self.more_btn, 0, Qt.AlignLeft)
+        self.more = QWidget()
+        ml = QVBoxLayout(self.more)
+        ml.setContentsMargins(0, 0, 0, 0)
+        ml.setSpacing(12)
+        self.online = QCheckBox("Bu oyunu çevrimiçi / çok oyunculu oynuyorum")
         self.online.toggled.connect(self._online_changed)
-        lay.addWidget(self.online)
-        lay.addWidget(label("Çeviri yöntemleri", "railTitle"))
+        ml.addWidget(self.online)
 
         self.hook = MethodCard("1", "Oyun içi çeviri",
                                "Yazılar ekrana gelmeden önce Türkçeleşir: menüler dahil her şey, gecikme yok. "
@@ -367,7 +397,7 @@ class GamesPage(QWidget):
 
         self.patch = MethodCard("2", "Dosya yaması",
                                 "Oyunun İngilizce dil dosyaları toplu çevrilir. Çeviriyi oynamadan önce "
-                                "Excel'de düzeltebilirsin. Unreal oyunları ve dil dosyası açık oyunlar.")
+                                "Excel'de düzeltebilirsin. Unreal, RPG Maker ve dil dosyası açık oyunlar.")
         self.btn_patch = button("Çevir ve uygula", "primary", self.run_patch)
         self.btn_table = button("Tabloyu aç", None, self.open_table)
         self.btn_restore = button("Geri al", "danger", self.restore_patch)
@@ -391,7 +421,10 @@ class GamesPage(QWidget):
         self.ocr.buttons.addWidget(self.btn_prep)
         self.ocr.buttons.addStretch(1)
         for c in (self.hook, self.patch, self.ocr):
-            lay.addWidget(c)
+            ml.addWidget(c)
+            c.on_status = self._mirror_status
+        self.more.hide()
+        lay.addWidget(self.more)
 
         # --- paylaşım
         lay.addWidget(label("Topluluk", "railTitle"))
@@ -416,6 +449,91 @@ class GamesPage(QWidget):
         sl.addLayout(self.installed_box)
         lay.addWidget(self.share)
         lay.addStretch(1)
+
+    # ---------------------------------------------------------------- tek düğme
+    def _toggle_more(self) -> None:
+        on = not self.more.isVisible()
+        self.more.setVisible(on)
+        self.more_btn.setText("Diğer yöntemler  ▴" if on else "Diğer yöntemler  ▾")
+
+    def _rec(self) -> str:
+        m = self.modes()
+        return self.info.recommended_mode() if not self.online.isChecked() else (
+            "ocr" if m["dosya"] else "dosya")
+
+    def _rec_card(self):
+        return {"hook": self.hook, "dosya": self.patch, "ocr": self.ocr}[self._rec()]
+
+    def _mirror_status(self, card, text: str, color) -> None:
+        if self.info is None or card is not self._rec_card():
+            return
+        self.act_status.setText(text)
+        self.act_status.setStyleSheet(f"color: {color};" if color else "")
+        self.act_status.setVisible(bool(text))
+
+    def _update_action(self) -> None:
+        from ..modes import file_patch
+        info = self.info
+        if info is None:
+            return
+        rec = self._rec()
+        eng = ENGINE_NAMES[info.engine]
+        eng_txt = f"Bu bir {eng} oyunu. " if info.engine != "bilinmiyor" else ""
+        if rec == "hook":
+            title = "Oyunun içinde Türkçe"
+            desc = eng_txt + {
+                "unity": "Menüler, diyaloglar ve bütün yazılar ekrana gelmeden Türkçeleşir.",
+                "renpy": "Diyaloglar, seçenekler ve menüler oyunun içinde Türkçeleşir.",
+                "unreal": "Arayüz yazıları oyunun içinde Türkçeleşir.",
+            }.get(info.engine, "") + " Glossa açıkken oyunu normal şekilde başlat."
+            running = self.main.hook_running_for(info.game_dir)
+            btn = "Durdur" if running else "Türkçeleştir"
+        elif rec == "dosya":
+            title = "Bütün oyun bir kez çevrilir"
+            desc = eng_txt + {
+                "unreal": "Oyunun dil dosyaları toplu çevrilir; sonra her açılışta Türkçe gelir.",
+                "rpgmaker": "Bütün diyaloglar, seçenekler, eşyalar ve menüler toplu çevrilir.",
+            }.get(info.engine, "Oyunun dil dosyaları toplu çevrilir; sonra her açılışta Türkçe gelir.")
+            if info.anticheat:
+                desc += " Oyun kapalıyken yapılır."
+            applied = file_patch.is_applied(profile_dir(info.name))
+            btn = "Yeniden çevir" if applied else "Türkçeleştir"
+            if self._job is not None:
+                btn = "Durdur"
+        else:
+            title = "Ekrandaki yazılar Türkçeleşir"
+            desc = (eng_txt + "Bu oyunun içinden çeviri yapılamıyor. Glossa ekrandaki yazıyı okuyup Türkçesini "
+                    "aynı yere yazar; oyuna dokunmaz, her oyunda çalışır.")
+            btn = "Ekran çevirisini aç"
+        if self.online.isChecked():
+            desc += " Çevrimiçi oyun: oyunun içine eklenti kurulmaz."
+        self.act_eyebrow.setText("GLOSSA BU OYUN İÇİN BUNU SEÇTİ")
+        self.act_title.setText(title)
+        self.act_desc.setText(desc)
+        self.act_btn.setText(btn)
+        busy = (rec == "hook" and not self.btn_hook.isEnabled()) or (
+            rec == "dosya" and not self.btn_patch.isEnabled() and self._job is None)
+        self.act_btn.setEnabled(not busy)
+        card = self._rec_card()
+        if card.status.isVisible():
+            self.act_status.setText(card.status.text())
+            self.act_status.setStyleSheet(card.status.styleSheet())
+            self.act_status.show()
+        else:
+            self.act_status.hide()
+
+    def do_recommended(self) -> None:
+        rec = self._rec()
+        if rec == "hook":
+            self.toggle_hook()
+        elif rec == "dosya":
+            if self._job is not None:
+                self.stop_translation()
+            else:
+                self.run_patch()
+        else:
+            self.open_ocr()
+        self._update_action()
 
     def _refresh_share(self) -> None:
         from ..community.pack import collect, installed
@@ -513,7 +631,7 @@ class GamesPage(QWidget):
     def _show(self, info) -> None:
         self.info = info
         clear_layout(self.chips)
-        eng = {"unity": "Unity", "unreal": "Unreal Engine", "bilinmiyor": "Bilinmiyor"}[info.engine]
+        eng = ENGINE_NAMES[info.engine]
         if info.engine == "unity" and info.unity_backend:
             eng += f" · {info.unity_backend.upper()}"
         self.chips.addWidget(chip("Motor", eng))
@@ -548,18 +666,21 @@ class GamesPage(QWidget):
         return m
 
     def _apply_modes(self) -> None:
-        from ..modes import file_patch, unity_hook
+        from ..modes import file_patch
         m = self.modes()
-        rec = next((k for k in ("hook", "dosya", "ocr") if not m[k]), "ocr")
+        rec = self._rec()
         for key, c in (("hook", self.hook), ("dosya", self.patch), ("ocr", self.ocr)):
             c.set_state("recommended" if key == rec else ("locked" if m[key] else "available"), m[key])
         hook_running = self.main.hook_running_for(self.info.game_dir)
-        installed = unity_hook.is_installed(self.info.game_dir)
+        from ..modes import live
+        installed = live.is_installed(self.info)
+        self.hook.desc.setText(live.describe(self.info))
         self.btn_hook.setEnabled(not m["hook"] or hook_running)
         self.btn_hook.setText("Durdur" if hook_running else ("Başlat" if installed else "Kur ve başlat"))
         self.btn_hook_remove.setVisible(installed and not hook_running)
         if hook_running:
             self.hook.set_status("Çeviri sunucusu çalışıyor.", GREEN, persist=True)
+        QTimer.singleShot(0, self._update_action)
         prof = profile_dir(self.info.name)
         self.btn_patch.setEnabled(not m["dosya"] and not self.main.busy("yama"))
         self.btn_table.setVisible((prof / file_patch.TABLE_NAME).exists())
@@ -567,11 +688,9 @@ class GamesPage(QWidget):
         self.btn_prep.setEnabled(not self.main.busy("yama"))
 
     # ---------------------------------------------------------------- 1. hook
-    def _hook_ready(self, info) -> None:
-        from ..modes import unity_hook
+    def _hook_ready(self, info, changed: bool) -> None:
         from ..procs import running_in
-        self.main.hook_restart = bool(unity_hook.RESTART_NEEDED.get(str(info.game_dir))
-                                      and running_in(info.root))
+        self.main.hook_restart = bool(changed and running_in(info.root))
         self.main.start_hook(info)
         self._apply_modes()
         if self.main.hook_restart:
@@ -587,10 +706,11 @@ class GamesPage(QWidget):
             return
         info = self.info
         self.btn_hook.setEnabled(False)
-        self.hook.set_status("Kuruluyor... (BepInEx ve XUnity indiriliyor)", AMBER, persist=True)
-        from ..modes import unity_hook
-        t = self.main.run(lambda task: unity_hook.install(info, self.main.cfg, task.message.emit))
-        t.done.connect(lambda _: self._hook_ready(info))
+        from ..modes import live
+        self.hook.set_status("Hazırlanıyor..." if live.is_installed(info) else
+                             "Kuruluyor... (gerekli araçlar indiriliyor)", AMBER, persist=True)
+        t = self.main.run(lambda task: live.install(info, self.main.cfg, task.message.emit))
+        t.done.connect(lambda changed: self._hook_ready(info, changed))
         t.failed.connect(lambda e: self._hook_failed(e))
 
     def _hook_failed(self, err: str) -> None:
@@ -604,10 +724,10 @@ class GamesPage(QWidget):
             self.run_patch() if nxt == "dosya" else self.open_ocr()
 
     def remove_hook(self) -> None:
-        from ..modes import unity_hook
+        from ..modes import live
         if QMessageBox.question(self, "Kaldır", "Oyun içi çeviri dosyaları oyundan kaldırılsın mı?") != QMessageBox.Yes:
             return
-        unity_hook.uninstall(self.info.game_dir, self.main.log)
+        live.uninstall(self.info, self.main.log)
         self.hook.set_status("Kaldırıldı. Oyun orijinal haline döndü.", MUTED, persist=True)
         self._apply_modes()
 
@@ -744,7 +864,7 @@ class GamesPage(QWidget):
         from ..modes import file_patch
         info, cfg = self.info, self.main.cfg
         if not (info.unreal_paks or info.text_files):
-            eng = {"unity": "Unity", "unreal": "Unreal", "bilinmiyor": "bu"}[info.engine]
+            eng = {"unity": "Unity", "unreal": "Unreal"}.get(info.engine, "bu")
             QMessageBox.information(
                 self, "Okunabilir dil dosyası yok",
                 f"Bu oyunun klasöründe program tarafından okunabilen bir dil dosyası bulunamadı ({eng} oyunu).\n\n"
@@ -1598,7 +1718,9 @@ class MainWindow(QMainWindow):
 
     # ---------------------------------------------------------------- hook sunucusu
     def start_hook(self, info) -> None:
+        from ..modes import live
         from ..modes.server import run_server
+        watch = live.watch_dir(info)
         self.stop_hook()
         self.hook_stop = threading.Event()
         self.hook_dir = info.game_dir
@@ -1609,13 +1731,13 @@ class MainWindow(QMainWindow):
 
         def serve(task):
             try:
-                run_server(tr, port, task.message.emit, stop, state=state)
+                run_server(tr, port, task.message.emit, stop, state=state, watch_dir=watch)
             finally:
                 tr.close()
 
         t = self.run(serve)
         t.failed.connect(lambda e: (self.error("Çeviri sunucusu", e), self.stop_hook()))
-        self.log("Oyun içi çeviri hazır. Oyunu Steam'den normal şekilde başlat.")
+        self.log("Oyun içi çeviri hazır. Oyunu normal şekilde başlat.")
 
     def stop_hook(self) -> None:
         if self.hook_stop:
@@ -1627,6 +1749,8 @@ class MainWindow(QMainWindow):
         return self.hook_stop is not None and self.hook_dir == game_dir
 
     def _tick(self) -> None:
+        if self.games.info is not None and self.games.stack.currentIndex() == 1:
+            self.games._update_action()
         if self.hook_stop and self.games.info and self.hook_running_for(self.games.info.game_dir):
             n = self.hook_state.get("istek", 0)
             err = self.hook_state.get("hata", 0)

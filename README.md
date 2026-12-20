@@ -2,13 +2,15 @@
 
 Türkçe dil desteği olmayan oyunların altyazılarını, menülerini ve diğer yazılarını yapay zekâyla Türkçeye çeviren bir araç.
 
-Program oyunu inceler ve **o oyunda çalışan en iyi yöntemi kendisi seçer**. Seçtiği yöntem çalışmazsa sıradakine geçer:
+Program oyunu inceler, motorunu tanır ve **o oyunda en iyi çalışan yöntemi kendisi seçer**. Oyun sayfasında tek yapman gereken **Türkçeleştir**'e basmak. Diğer yöntemler isteyenler için "Diğer yöntemler" altında durur.
 
-| Yöntem | Ne yapar | Nerede çalışır | Kalite |
-|---|---|---|---|
-| **1. Oyun içi çeviri** | Oyun bir yazıyı ekrana basmadan hemen önce o yazıyı Türkçesiyle değiştirir. | Unity oyunları (BepInEx + XUnity.AutoTranslator) | En iyisi. Gecikme olmaz, menüler dahil her şey çevrilir. |
-| **2. Dosya yaması** | Oyunun İngilizce dil dosyalarını toplu olarak çevirir. | Unreal oyunları (.locres), json/csv/po/txt dil dosyası olan oyunlar | Çok iyi. Çeviriyi oynamadan önce Excel'de düzeltebilirsin. |
-| **3. Ekran çevirisi (OCR)** | Ekrandaki yazıyı okur, Türkçesini oyunun üstüne yazar. | **Her oyunda** çalışır (EA, Ubisoft, 2K, online oyunlar dahil) | İyi. Yarım ile 2 saniye arası gecikme olur. |
+| Oyun motoru | Glossa ne yapar |
+|---|---|
+| **Unity** | Yazılar oyunun içinde, ekrana gelmeden Türkçeleşir (BepInEx + XUnity.AutoTranslator). Menüler dahil her şey. |
+| **Unreal Engine** | Oyunun dil dosyaları (.locres) bir kez toplu çevrilir. İstersen oyun içi çeviri (UE4SS, deneysel) dosyada olmayan menü yazılarını tamamlar. |
+| **RPG Maker MV/MZ** | Bütün diyaloglar, seçenekler, eşyalar, yetenekler ve menüler toplu çevrilir. |
+| **Ren'Py** (görsel romanlar) | Diyaloglar, seçenekler ve menüler oyunun içinde Türkçeleşir. |
+| **Diğer her oyun** | Ekran çevirisi: ekrandaki yazı okunur, Türkçesi aynı yere yazılır. Oyuna dokunmaz. |
 
 ### Anti-cheat olan oyunlar
 Oyun klasöründe Easy Anti-Cheat, BattlEye, EA Javelin, Vanguard vb. bulunursa **1. yöntem (oyun içi çeviri) kapanır**, çünkü anti-cheat oyuna eklenti yüklenmesine izin vermez. **2. yöntem (dosya yaması) açık kalır**: yama oyun kapalıyken uygulanır, oyun açıkken program uygulamayı reddeder. Oyun yamayla açılmazsa ya da dosya doğrulaması isterse oyun sayfasında **Geri al**'a bas. Ekran çevirisi (3. yöntem) her zaman kullanılabilir.

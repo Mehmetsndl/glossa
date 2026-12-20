@@ -14,6 +14,9 @@ from dataclasses import dataclass, field
 TOKEN_RE = re.compile(r"⟦(\d+)⟧")
 
 _PATTERNS = [
+    r"\\[A-Za-z]{1,3}\[[^\]\n]{0,12}\]",           # RPG Maker: \C[2] \N[1] \V[3] \I[64] \FS[24]
+    r"\\[{}!.|<>^$G]",                             # RPG Maker: \{ \} \! \. \| \> \< \^ \$ \G
+    r"\{(?:[a-z]+(?:=[^{}]*)?|/[a-z]*)\}",          # Ren'Py metin etiketleri: {b} {/b} {color=#f00} {w=0.5} {nw}
     # Unreal çoğul/cinsiyet ifadeleri: {Count}|plural(one=item,other=items)
     r"\{[^{}]+\}\|(?:plural|gender|ordinal|hpp)\((?:[^()]|\([^()]*\))*\)",
     r"\{\{[^{}]*\}\}",                       # {{degisken}}

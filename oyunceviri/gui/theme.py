@@ -196,6 +196,13 @@ def logo_svg(size: int = 256) -> str:
 
 
 QSS += """
+QFrame#actionCard { background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #1a2233, stop:1 #16161c);
+    border: 1px solid #2a3550; border-radius: 16px; }
+QLabel#actionTitle { color: #ffffff; font-size: 22px; font-weight: 800; }
+QPushButton#bigPrimary { background: #2f8cff; color: #ffffff; border: none; border-radius: 12px;
+    padding: 16px 28px; font-size: 16px; font-weight: 800; }
+QPushButton#bigPrimary:hover { background: #55a2ff; }
+QPushButton#bigPrimary:disabled { background: #24324a; color: #8a96ad; }
 QFrame#updateBar { background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #1d5fd1, stop:1 #2f8cff); border: none; }
 QLabel#updateText { color: #ffffff; font-size: 13px; }
 QPushButton#updateGo { background: #ffffff; color: #0d2a5c; border: none; border-radius: 8px; padding: 6px 14px; font-weight: 700; }
