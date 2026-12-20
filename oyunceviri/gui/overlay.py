@@ -822,13 +822,43 @@ class OcrController(QObject):
                         rect = self._clip(r.rect, bounds)
                         if not rect:
                             continue
-                        res = pipeline.process_region(r, self._grab(sct, rect), bounds)
-                        if res and self.running:
-                            self._result.emit(res)
+                        self._handle_region(pipeline, r, self._grab(sct, rect), bounds)
             except Exception as e:  # noqa: BLE001
                 self.log.emit(f"Hata: {type(e).__name__}: {e}")
                 time.sleep(1)
             time.sleep(max(0.0, interval - (time.time() - t0)))
+
+    def _handle_region(self, pipeline: Pipeline, r, img, bounds) -> None:
+        """Okuma hiç beklemez; çeviri arka planda yapılır. Çeviri gelene kadar yazı değiştiyse
+        (bölgenin sayacı ilerlediyse) eski çeviri ekrana basılmaz."""
+        from ..modes.ocr.pipeline import Result, looks_complete
+        ev = pipeline.read_region(r, img)
+        if ev is None:
+            return
+        kind, blocks, texts = ev
+        gens = self.__dict__.setdefault("_gens", {})
+        tr = pipeline.tracker(r)
+        if kind == "temizle":
+            gens[r.id] = gens.get(r.id, 0) + 1
+            self._result.emit(Result("temizle", r.id, [], [], bounds))
+            return
+        if kind == "aday":
+            if looks_complete(texts):            # büyük ihtimalle tamam: çeviriyi şimdiden başlat
+                pipeline.translate_async(texts, tr.context(pipeline.context_lines))
+            return
+        g = gens[r.id] = gens.get(r.id, 0) + 1
+        fut = pipeline.translate_async(texts, tr.context(pipeline.context_lines))
+
+        def done(f, rid=r.id, g=g, blocks=blocks, texts=texts):
+            try:
+                translations = f.result()
+            except Exception as e:  # noqa: BLE001
+                self.log.emit(f"Çeviri hatası: {e}")
+                return
+            tr.remember(texts)
+            if self.running and gens.get(rid) == g:
+                self._result.emit(Result("bolge", rid, blocks, translations, bounds))
+        fut.add_done_callback(done)
 
     def _capture_screen(self, sct, pipeline: Pipeline, bounds) -> None:
         safe = self.overlay.capture_safe or self._grab_override is not None

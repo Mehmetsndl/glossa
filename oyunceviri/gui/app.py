@@ -265,8 +265,10 @@ class GamesPage(QWidget):
             elif installed(prof):
                 badge, color = "PAKET", theme.ACCENT
             appid = find_appid(p)
-            sub = {"TÜRKÇE": "Türkçe yama uygulandı", "PAKET": "Topluluk paketi kurulu"}.get(
-                badge, "Steam" if appid else "Yerel klasör")
+            low = str(p).lower()
+            store = ("Steam" if "steamapps" in low else "Epic Games" if "epic games" in low
+                     else "GOG" if "gog" in low else "Xbox" if "xboxgames" in low else "Yerel klasör")
+            sub = {"TÜRKÇE": "Türkçe yama uygulandı", "PAKET": "Topluluk paketi kurulu"}.get(badge, store)
             c = CoverCard(p.name, sub, appid, badge, color,
                           menu=lambda pos, p=p: self._card_menu(p, pos))
             c.clicked.connect(lambda p=p: self.open_game(p))
@@ -1476,6 +1478,9 @@ class MainWindow(QMainWindow):
         self._toast = Toast(root)
         self.update_engine_indicator(None)
         self.set_ocr_indicator(False)
+        from .widgets import ArtStore
+        self._art_refresh = QTimer(self, singleShot=True, interval=400, timeout=self._covers_found)
+        ArtStore.get().resolved.connect(self._art_refresh.start)
         self.timer = QTimer(self, interval=1000, timeout=self._tick)
         self.timer.start()
         self.updates.start()
@@ -1485,6 +1490,14 @@ class MainWindow(QMainWindow):
             QTimer.singleShot(300, self._first_run)
 
     # ---------------------------------------------------------------- yapılandırma
+    def _covers_found(self) -> None:
+        """Epic/GOG oyunlarının kapakları adından bulununca kütüphaneyi ve mağazayı yeniler."""
+        if self.games.stack.currentIndex() == 0:
+            self.games.refresh()
+        elif self.games.current is not None:
+            from ..community.steam import find_appid
+            self.games.hero.set_art(self.games.current.name, find_appid(self.games.current))
+
     def _load_cfg(self) -> dict:
         from ..__main__ import ensure_config
         ensure_config()

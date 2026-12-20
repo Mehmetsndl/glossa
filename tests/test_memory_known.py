@@ -56,7 +56,7 @@ class CountingEngine:
 
 
 class NoTranslator:
-    def translate_many(self, texts, context=None):
+    def translate_many(self, texts, context=None, **kw):
         raise AssertionError("çeviri motoruna gidilmemeli")
 
 
@@ -93,7 +93,7 @@ def test_pipeline_prefers_known_strings():
         def __init__(self):
             self.got = []
 
-        def translate_many(self, texts, context=None):
+        def translate_many(self, texts, context=None, **kw):
             self.got += texts
             return ["TR " + t for t in texts]
 

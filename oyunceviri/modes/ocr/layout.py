@@ -290,6 +290,38 @@ def place_blocks(blocks: list[Block], translations: list[str], measure: Measure,
         px = statistics.median(group_px(est[id(l)]) for l in b.lines)
         x0 = snap_left(b.bbox[0], b.line_h) if b.align == "left" else None
         out.append(place_block(b, t, measure, bounds, scale, base_px=px, x0_override=x0))
+    return stack(out, bounds)
+
+
+def _shift(p: Placed, dy: float) -> Placed:
+    x0, y0, x1, y1 = p.rect
+    return Placed((x0, y0 + dy, x1, y1 + dy), [(x, y + dy, t) for x, y, t in p.lines], p.px, p.fg, p.bg,
+                  p.align, p.source, p.translation, p.line_h)
+
+
+def _overlaps_x(a: Placed, b: Placed) -> bool:
+    return a.rect[0] < b.rect[2] and b.rect[0] < a.rect[2]
+
+
+def stack(placed: list[Placed], bounds: tuple[float, float, float, float], gap: float = 2.0) -> list[Placed]:
+    """Türkçesi uzayıp alttaki bloğa taşan blokları çakışmayacak şekilde alt alta dizer.
+    Sıra korunur; alt sınıra taşan grup bütün olarak yukarı kaydırılır (yerinden fırlamaz)."""
+    if len(placed) < 2:
+        return placed
+    order = sorted(range(len(placed)), key=lambda i: placed[i].rect[1])
+    out = list(placed)
+    done: list[int] = []
+    for i in order:
+        p = out[i]
+        need = max((out[j].rect[3] + gap for j in done if _overlaps_x(out[j], p)), default=p.rect[1])
+        if need > p.rect[1]:
+            p = out[i] = _shift(p, need - p.rect[1])
+        done.append(i)
+    over = max(p.rect[3] for p in out) - bounds[3]
+    if over > 0:   # en alttaki taştı: hepsini birlikte yukarı al
+        lift = min(over, min(p.rect[1] for p in out) - bounds[1])
+        if lift > 0:
+            out = [_shift(p, -lift) for p in out]
     return out
 
 

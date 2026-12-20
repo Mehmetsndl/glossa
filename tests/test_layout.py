@@ -99,9 +99,35 @@ def test_sample_colors_yellow_text_on_dark():
 def test_tracker_detects_new_log_line_but_not_flicker():
     t = RegionTracker()
     a = [L("Wolf attacked you", 0, 0, 100), L("Gold +50", 0, 30, 60)]
-    assert t.on_lines(a).kind == "yeni"
+    assert t.on_lines(a).kind == "aday"
+    assert t.on_lines(a).kind == "yeni"          # ikinci okumada doğrulandı
     flicker = [L("WoIf attacked you", 0, 0, 100), L("Gold +5O", 0, 30, 60)]
     assert t.on_lines(flicker) is None
     b = a[1:] + [L("Quest updated", 0, 60, 90)]
+    assert t.on_lines(b).kind == "aday"
     assert t.on_lines(b).kind == "yeni"
+    assert t.on_lines([]) is None                # tek boş okuma silmez
     assert t.on_lines([]).kind == "temizle"
+
+
+def test_tracker_waits_for_typewriter_text_to_finish():
+    t = RegionTracker()
+    assert t.on_lines([L("I told you not to", 0, 0, 100)]).kind == "aday"
+    assert t.on_lines([L("I told you not to come here.", 0, 0, 160)]).kind == "aday"   # hâlâ yazılıyor
+    full = [L("I told you not to come here.", 0, 0, 160), L("Go back.", 0, 30, 50)]
+    assert t.on_lines(full).kind == "aday"       # ikinci satır geldi
+    ev = t.on_lines(full)
+    assert ev.kind == "yeni" and len(ev.lines) == 2   # tamamı birlikte, tek seferde
+
+
+def test_stack_pushes_overlapping_blocks_down_in_order():
+    from oyunceviri.modes.ocr.layout import Placed, stack
+    a = Placed((100, 100, 400, 170), [(100, 100, "uzun ilk cümle"), (100, 130, "ikinci satıra taştı")], 20,
+               (255, 255, 255), (0, 0, 0), "center")
+    b = Placed((150, 140, 350, 165), [(150, 140, "Evet.")], 20, (255, 255, 255), (0, 0, 0), "center")
+    out = stack([a, b], (0, 0, 1000, 1000))
+    assert out[0].rect == a.rect
+    assert out[1].rect[1] >= a.rect[3] and out[1].lines[0][1] == 140 + (out[1].rect[1] - 140)
+    # alt sınıra taşarsa ikisi birlikte yukarı kalkar, sıra korunur
+    out = stack([a, b], (0, 0, 1000, 180))
+    assert out[1].rect[3] <= 180 and out[0].rect[3] <= out[1].rect[1]

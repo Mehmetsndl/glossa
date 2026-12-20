@@ -50,9 +50,12 @@ def test_tracker_reads_once_when_stable():
     assert not t.should_read(a)          # değişmedi -> tekrar okuma
     assert not t.should_read(b)          # değişiyor
     assert t.should_read(b)              # sabitlendi -> oku
+    assert t.on_lines([Line("Hello there, traveler.", 0, 0, 100, 20)]).kind == "aday"
+    assert t.should_read(b)              # doğrulama için hemen yeniden okur
     ev = t.on_lines([Line("Hello there, traveler.", 0, 0, 100, 20)])
     assert ev.kind == "yeni"
     assert t.on_lines([Line("Hello there, traveIer.", 0, 0, 100, 20)]) is None   # OCR titremesi
+    assert t.on_lines([]) is None        # tek boş okuma silmez
     assert t.on_lines([]).kind == "temizle"
     assert t.on_lines([]) is None
 

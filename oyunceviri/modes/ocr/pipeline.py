@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import json
+import re
+import threading
 import uuid
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -66,6 +69,14 @@ def read_lines(engine: OcrEngine, img: np.ndarray, offset: tuple[float, float] =
     return out
 
 
+_END = re.compile(r"[.!?…:;)\]\"'”’»]\s*$")
+
+
+def looks_complete(texts: list[str]) -> bool:
+    """Son satır cümle sonu gibi bitiyorsa yazı büyük ihtimalle tamamlanmıştır: çeviriyi önceden başlat."""
+    return bool(texts) and bool(_END.search(texts[-1]))
+
+
 @dataclass
 class Result:
     kind: str                                  # "bolge" | "temizle" | "ekran"
@@ -87,6 +98,9 @@ class Pipeline:
         self.memory = memory
         self.trackers: dict[str, RegionTracker] = {}
         self.known_hits = 0
+        self._pool = ThreadPoolExecutor(max_workers=3, thread_name_prefix="ceviri")
+        self._inflight: dict[tuple, Future] = {}
+        self._lock = threading.Lock()
 
     def tracker(self, region: Region) -> RegionTracker:
         t = self.trackers.get(region.id)
@@ -105,13 +119,26 @@ class Pipeline:
                     self.known_hits += 1
         rest = [i for i, v in enumerate(out) if v is None]
         if rest:
-            got = self.translator.translate_many([texts[i] for i in rest], context=context)
+            got = self.translator.translate_many([texts[i] for i in rest], context=context, live=True)
             for i, v in zip(rest, got):
                 out[i] = v
         return [v if v is not None else t for v, t in zip(out, texts)]
 
-    def process_region(self, region: Region, img: np.ndarray,
-                       screen: tuple[float, float, float, float]) -> Result | None:
+    def translate_async(self, texts: list[str], context: list[str] | None = None) -> Future:
+        """Çeviriyi arka planda başlatır. Aynı metin zaten çevriliyorsa o işi döndürür (çift istek olmaz)."""
+        key = tuple(texts)
+        with self._lock:
+            f = self._inflight.get(key)
+            if f is not None and not (f.done() and f.exception() is not None):
+                return f
+            if len(self._inflight) > 64:
+                for k in [k for k, v in self._inflight.items() if v.done()]:
+                    del self._inflight[k]
+            f = self._inflight[key] = self._pool.submit(self.translate, list(texts), context)
+            return f
+
+    def read_region(self, region: Region, img: np.ndarray) -> tuple[str, list[Block], list[str]] | None:
+        """Sadece okur (hızlı). ("aday"|"yeni"|"temizle", bloklar, metinler) ya da None döner."""
         tr = self.tracker(region)
         if not tr.should_read(img):
             return None
@@ -120,10 +147,25 @@ class Pipeline:
         if ev is None:
             return None
         if ev.kind == "temizle":
-            return Result("temizle", region.id, [], [], screen)
+            return "temizle", [], []
         blocks = build_blocks(ev.lines, region.mode, region.rect)
-        texts = [b.text for b in blocks]
-        translations = self.translate(texts, context=tr.context(self.context_lines))
+        return ev.kind, blocks, [b.text for b in blocks]
+
+    def process_region(self, region: Region, img: np.ndarray,
+                       screen: tuple[float, float, float, float]) -> Result | None:
+        """Okur ve doğrulanmış yeni yazıyı çevirip bekler (testler ve basit kullanım için)."""
+        ev = self.read_region(region, img)
+        if ev is None:
+            return None
+        kind, blocks, texts = ev
+        if kind == "temizle":
+            return Result("temizle", region.id, [], [], screen)
+        tr = self.tracker(region)
+        if kind == "aday":
+            if looks_complete(texts):
+                self.translate_async(texts, tr.context(self.context_lines))
+            return None
+        translations = self.translate_async(texts, tr.context(self.context_lines)).result()
         tr.remember(texts)
         return Result("bolge", region.id, blocks, translations, screen)
 

@@ -128,6 +128,7 @@ class ArtStore(QObject):
     """Steam kapak/afiş görsellerini arka planda indirir, hazır olunca haber verir."""
 
     updated = Signal(str)          # "<appid>_<tür>"
+    resolved = Signal()            # Steam dışı bir oyunun kapağı adından bulundu
 
     _inst: "ArtStore | None" = None
 
@@ -141,6 +142,8 @@ class ArtStore(QObject):
         super().__init__()
         self._cache: dict[str, QPixmap | None] = {}
         self._pending: set[str] = set()
+        from ..community import steam
+        steam.listeners.append(lambda *_: self.resolved.emit())
 
     def pixmap(self, appid: str, kind: str) -> QPixmap | None:
         if not appid:

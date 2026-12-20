@@ -20,7 +20,7 @@ def thumb(rgb: np.ndarray, step: int = 4) -> np.ndarray:
 
 @dataclass
 class Event:
-    kind: str                                    # "yeni" | "temizle"
+    kind: str                                    # "aday" (henüz doğrulanmadı) | "yeni" | "temizle"
     lines: list[Line] = field(default_factory=list)
 
 
@@ -36,6 +36,9 @@ class RegionTracker:
         self.last_texts: list[str] = []
         self.shown = False
         self.history: deque[str] = deque(maxlen=12)
+        self.candidate: list[str] | None = None   # okunan ama ikinci okumayla doğrulanmamış metin
+        self.recheck = False                      # bir sonraki sakin karede yeniden oku
+        self.empty_reads = 0
 
     def reset(self) -> None:
         self.prev = None
@@ -43,6 +46,9 @@ class RegionTracker:
         self.stable = 0
         self.idle = 0
         self.last_texts = []
+        self.candidate = None
+        self.recheck = False
+        self.empty_reads = 0
 
     def should_read(self, rgb: np.ndarray) -> bool:
         """Bu kare OCR'a gönderilmeli mi? (yazı değişti ve artık sabit)"""
@@ -56,6 +62,11 @@ class RegionTracker:
         if diff > self.change_threshold:
             self.pending, self.stable = True, 0
             return False
+        if self.recheck:                 # doğrulama okuması
+            self.recheck = False
+            self.pending = False
+            self.idle = 0
+            return True
         if self.pending:
             self.stable += 1
             if self.stable >= self.stable_frames:
@@ -70,18 +81,31 @@ class RegionTracker:
         return False
 
     def on_lines(self, lines: list[Line]) -> Event | None:
+        """Yazı ancak iki okumada aynı çıkarsa "yeni" olur: harf harf ya da satır satır beliren
+        altyazının yarım hali çevrilip ekrana basılmaz. İlk okuma "aday" döner (önceden çeviri için)."""
         texts = [l.text.strip() for l in sorted(lines, key=lambda l: (l.y0, l.x0)) if l.text.strip()]
         if not texts:
-            if self.shown:
+            self.candidate = None
+            self.empty_reads += 1
+            if self.shown and self.empty_reads >= 2:      # tek seferlik okuma hatası silmesin
                 self.shown = False
                 self.last_texts = []
                 return Event("temizle")
+            if self.shown:
+                self.recheck = True
             return None
+        self.empty_reads = 0
         if not lines_changed(self.last_texts, texts):
+            self.candidate = None
             return None
-        self.last_texts = texts
-        self.shown = True
-        return Event("yeni", lines)
+        if self.candidate is not None and not lines_changed(self.candidate, texts):
+            self.candidate = None
+            self.last_texts = texts
+            self.shown = True
+            return Event("yeni", lines)
+        self.candidate = texts
+        self.recheck = True
+        return Event("aday", lines)
 
     def context(self, n: int) -> list[str]:
         return list(self.history)[-n:] if n > 0 else []

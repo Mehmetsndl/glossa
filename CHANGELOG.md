@@ -2,6 +2,13 @@
 
 Yeni sürüm çıkarırken en üste `## 0.x.y` başlığıyla ekle; bu bölüm GitHub sürüm açıklaması ve programdaki "Yenilikler" penceresi olur.
 
+## 0.3.8
+- Ekran çevirisi hızlandı: ekranı okuma artık çevirinin bitmesini beklemiyor, çeviri arka planda yapılıyor; hızlı mod (paralel, düşünmesiz) ekran çevirisinde de açık.
+- Harf harf ya da satır satır beliren altyazılar yarım çevrilmiyor: yazı oturunca bir kez, tamamıyla çevrilir. Tamamlanmış görünen cümlelerin çevirisi önceden başlar.
+- Bir bölgedeki cümleler alt alta düzgün dizilir; Türkçesi uzayan cümle alttakini iter, üst üste binmez, başka yere kaymaz.
+- Tek seferlik okuma hatası çeviriyi silip geri getirmez (titreme azaldı).
+- Epic Games, GOG ve diğer klasörlerdeki oyunların kapakları oyunun adıyla Steam'den bulunur.
+
 ## 0.3.7
 - Oyun içi çeviri hızlandı: toplu gelen metinler 10'arlık paketler halinde aynı anda çevrilir ve yapay zekânın “düşünme” adımı kapalıdır. Yazılar ekrana çok daha çabuk gelir.
 - Kayıt sayfasında her paketin kaç saniyede çevrildiği yazar.

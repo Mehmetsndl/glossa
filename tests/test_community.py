@@ -203,3 +203,28 @@ def test_steam_appid(tmp_path):
     assert find_appid(sa / "common" / "Hollow Path") == "1234560"
     assert find_appid(sa / "common" / "Hollow Path" / "bin") == "1234560"
     assert find_appid(tmp_path) == ""
+
+
+def test_epic_and_folder_names_match_steam_carefully(tmp_path):
+    from oyunceviri.community import steam
+    gd = tmp_path / "Epic Games" / "HellLetLoose"
+    gd.mkdir(parents=True)
+    man = [{"DisplayName": "Hell Let Loose", "InstallLocation": str(gd) + "\\\\"}]
+    assert steam.display_name(gd, man) == "Hell Let Loose"
+    assert steam.display_name(gd, []) == "Hell Let Loose"           # klasör adından
+    other = tmp_path / "Control_Ultimate-Edition"
+    other.mkdir()
+    assert steam.display_name(other, []) == "Control Ultimate Edition"
+    items = [{"appid": "1", "name": "Hell Let Loose - Soundtrack"}, {"appid": "686810", "name": "Hell Let Loose"}]
+    assert steam.best_match("Hell Let Loose", items) == "686810"
+    assert steam.best_match("Control Ultimate Edition", [{"appid": "870780", "name": "Control Ultimate Edition"}]) == "870780"
+    assert steam.best_match("Fortnite", [{"appid": "9", "name": "Fort Defense"}]) == ""   # emin değilse kapak koyma
+
+
+def test_find_appid_uses_saved_match_without_network(tmp_path, monkeypatch):
+    from oyunceviri.community import steam
+    monkeypatch.setattr(steam, "_match", {str(tmp_path / "x").lower(): "123"})
+    calls = []
+    monkeypatch.setattr(steam, "_lookup_later", lambda p: calls.append(p))
+    assert steam.find_appid(tmp_path / "x") == "123" and not calls
+    assert steam.find_appid(tmp_path / "y") == "" and calls == [tmp_path / "y"]
