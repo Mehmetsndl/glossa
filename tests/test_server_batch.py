@@ -62,3 +62,13 @@ def test_existing_ini_value_is_updated(tmp_path):
     update_ini(ini, {"Glossa": {"MaxConcurrency": "1"}, "Service": {"Endpoint": "GlossaTranslate"}})
     t = ini.read_text(encoding="utf-8")
     assert "MaxConcurrency=1" in t and "MaxConcurrency=2" not in t and "Endpoint=GlossaTranslate" in t
+
+
+def test_configure_reports_restart_only_when_settings_change(tmp_path):
+    from oyunceviri.modes import unity_hook
+    cfg = {"ceviri": {"hedef_dil": "tr", "kaynak_dil": "en"}, "unity": {}, "sunucu": {"port": 5005}}
+    (tmp_path / "BepInEx" / "config").mkdir(parents=True)
+    assert unity_hook.configure(tmp_path, cfg) is True        # ilk yazım: değişti
+    assert unity_hook.configure(tmp_path, cfg) is False       # aynı ayar: oyunu yeniden açmaya gerek yok
+    cfg["sunucu"]["port"] = 5006
+    assert unity_hook.configure(tmp_path, cfg) is True

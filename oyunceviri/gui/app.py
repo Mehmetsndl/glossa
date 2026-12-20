@@ -557,7 +557,7 @@ class GamesPage(QWidget):
         self.btn_hook.setText("Durdur" if hook_running else ("Başlat" if installed else "Kur ve başlat"))
         self.btn_hook_remove.setVisible(installed and not hook_running)
         if hook_running:
-            self.hook.set_status("Çeviri sunucusu çalışıyor. Oyunu şimdi başlatabilirsin.", GREEN, persist=True)
+            self.hook.set_status("Çeviri sunucusu çalışıyor.", GREEN, persist=True)
         prof = profile_dir(self.info.name)
         self.btn_patch.setEnabled(not m["dosya"] and not self.main.busy("yama"))
         self.btn_table.setVisible((prof / file_patch.TABLE_NAME).exists())
@@ -565,6 +565,19 @@ class GamesPage(QWidget):
         self.btn_prep.setEnabled(not self.main.busy("yama"))
 
     # ---------------------------------------------------------------- 1. hook
+    def _hook_ready(self, info) -> None:
+        from ..modes import unity_hook
+        from ..procs import running_in
+        self.main.hook_restart = bool(unity_hook.RESTART_NEEDED.get(str(info.game_dir))
+                                      and running_in(info.root))
+        self.main.start_hook(info)
+        self._apply_modes()
+        if self.main.hook_restart:
+            QMessageBox.information(self, "Oyunu bir kez yeniden başlat",
+                                    "Oyun içi çeviri ayarları güncellendi. Oyun açık olduğu için yeni ayarlar "
+                                    "oyunu kapatıp açınca devreye girecek.\n\nBundan sonra Glossa'yı oyun açıkken "
+                                    "başlatıp durdurabilirsin; yeniden açman gerekmez.")
+
     def toggle_hook(self) -> None:
         if self.main.hook_running_for(self.info.game_dir):
             self.main.stop_hook()
@@ -575,7 +588,7 @@ class GamesPage(QWidget):
         self.hook.set_status("Kuruluyor... (BepInEx ve XUnity indiriliyor)", AMBER, persist=True)
         from ..modes import unity_hook
         t = self.main.run(lambda task: unity_hook.install(info, self.main.cfg, task.message.emit))
-        t.done.connect(lambda _: (self.main.start_hook(info), self._apply_modes()))
+        t.done.connect(lambda _: self._hook_ready(info))
         t.failed.connect(lambda e: self._hook_failed(e))
 
     def _hook_failed(self, err: str) -> None:
@@ -1385,6 +1398,7 @@ class MainWindow(QMainWindow):
         self.hook_stop: threading.Event | None = None
         self.hook_dir: Path | None = None
         self.hook_state: dict = {}
+        self.hook_restart = False
         self.log_signal.connect(self._log)
         self.cfg = self._load_cfg()
 
@@ -1603,9 +1617,17 @@ class MainWindow(QMainWindow):
         if self.hook_stop and self.games.info and self.hook_running_for(self.games.info.game_dir):
             n = self.hook_state.get("istek", 0)
             err = self.hook_state.get("hata", 0)
-            txt = (f"Çeviri sunucusu çalışıyor · {n} metin çevrildi" + (f" · {err} hata" if err else "")
-                   if n else "Çeviri sunucusu çalışıyor. Oyunu şimdi başlatabilirsin; ilk yazılar 1-2 sn'de Türkçeleşir.")
-            self.games.hook.set_status(txt, GREEN, persist=True)
+            if n:
+                self.hook_restart = False
+                txt = (f"Çeviri sunucusu çalışıyor · {self.hook_state.get('metin', n)} metin, {n} istek"
+                       + (f" · {err} hata" if err else ""))
+            elif getattr(self, "hook_restart", False):
+                txt = "Ayarlar güncellendi: yeni ayarların devreye girmesi için oyunu bir kez kapatıp aç."
+            else:
+                txt = ("Çeviri sunucusu çalışıyor. Oyun açıksa yazılar birkaç saniye içinde Türkçeleşir; "
+                       "kapalıysa şimdi başlatabilirsin.")
+            self.games.hook.set_status(txt, AMBER if getattr(self, "hook_restart", False) and not n else GREEN,
+                                       persist=True)
 
     # ---------------------------------------------------------------- göstergeler
     def update_engine_indicator(self, ok) -> None:

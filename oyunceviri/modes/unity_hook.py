@@ -202,11 +202,26 @@ def deploy_plugin(game_dir: Path) -> Path | None:
     return dest
 
 
-def configure(game_dir: Path, cfg: dict) -> None:
+# Son yapılandırmada oyunun yeniden açılmasını gerektiren bir değişiklik oldu mu (oyun klasörü -> bool)
+RESTART_NEEDED: dict[str, bool] = {}
+
+
+def configure(game_dir: Path, cfg: dict) -> bool:
+    """Ayarları ve eklentiyi yazar. XUnity ayarları sadece oyun açılırken okuduğu için bir şey
+    değiştiyse True döner (oyun açıksa bir kez yeniden başlatılmalı)."""
     settings = xunity_settings(cfg)
+    found = sorted((game_dir / "BepInEx").rglob(PLUGIN_NAME)) if (game_dir / "BepInEx").is_dir() else []
+    before_dll = found[0].read_bytes() if found else b""
     if deploy_plugin(game_dir) is None:     # eklenti yoksa tek tek soran hazır uca dön
         settings["Service"]["Endpoint"] = "CustomTranslate"
-    update_ini(game_dir / "BepInEx" / "config" / "AutoTranslatorConfig.ini", settings)
+    found = sorted((game_dir / "BepInEx").rglob(PLUGIN_NAME)) if (game_dir / "BepInEx").is_dir() else []
+    after_dll = found[0].read_bytes() if found else b""
+    ini = game_dir / "BepInEx" / "config" / "AutoTranslatorConfig.ini"
+    before = ini.read_text(encoding="utf-8", errors="replace") if ini.exists() else ""
+    update_ini(ini, settings)
+    changed = before != ini.read_text(encoding="utf-8", errors="replace") or before_dll != after_dll
+    RESTART_NEEDED[str(game_dir)] = changed
+    return changed
 
 
 def _write_manifest(game_dir: Path, manifest: dict) -> None:

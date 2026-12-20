@@ -2,6 +2,10 @@
 
 Yeni sürüm çıkarırken en üste `## 0.x.y` başlığıyla ekle; bu bölüm GitHub sürüm açıklaması ve programdaki "Yenilikler" penceresi olur.
 
+## 0.3.5
+- Oyun içi çeviri: Glossa'yı oyun açıkken başlatınca artık oyunu yeniden açmak gerekmiyor. Glossa kapalıyken oyun hata vermez, bekler; Glossa açılınca çeviri kaldığı yerden sürer.
+- Oyunun bir kez yeniden açılması gerçekten gerekiyorsa (ayarlar değiştiyse) Glossa bunu açıkça söyler.
+
 ## 0.3.4
 - Oyun içi çeviride toplu gönderim düzeltildi: metinler tek tek değil, biriktirilip paket halinde gider.
 - XUnity'nin toplu gönderim kotası (ilk 50 istekten sonra 30 saniyede bir) kaldırıldı.

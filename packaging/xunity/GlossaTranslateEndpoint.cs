@@ -8,6 +8,8 @@
 // Yanıt: aynı sırayla her satırda bir çeviri (UTF-8, base64)
 
 using System;
+using System.Collections;
+using System.Net.Sockets;
 using System.Reflection;
 using System.Text;
 using XUnity.AutoTranslator.Plugin.Core.Endpoints;
@@ -19,6 +21,8 @@ namespace GlossaTranslate
    internal class GlossaTranslateEndpoint : HttpEndpoint
    {
       private string _url;
+      private string _host;
+      private int _port;
       private int _batch = 40;
       private int _concurrency = 1;
 
@@ -39,7 +43,10 @@ namespace GlossaTranslate
          var delay = context.GetOrCreateSetting( "Glossa", "BatchDelay", 0.25f );   // kuyruk dolsun diye kısa bekleme
 
          if( string.IsNullOrEmpty( _url ) ) throw new EndpointInitializationException( "Glossa: Url ayarı boş." );
-         context.DisableCertificateChecksFor( new Uri( _url ).Host );
+         var uri = new Uri( _url );
+         _host = uri.Host;
+         _port = uri.Port;
+         context.DisableCertificateChecksFor( _host );
          context.SetTranslationDelay( Math.Max( 0.1f, Math.Min( 2f, delay ) ) );
          context.DisableSpamChecks();
          RaiseBatchBudget();
@@ -57,6 +64,46 @@ namespace GlossaTranslate
          }
          catch
          {
+         }
+      }
+
+      // Glossa kapalıysa hata verme (XUnity birkaç hatadan sonra çeviriyi oyun kapanana kadar kapatır);
+      // metinler kuyrukta beklesin, Glossa açılınca kaldığı yerden devam edilsin.
+      public override IEnumerator OnBeforeTranslate( IHttpTranslationContext context )
+      {
+         if( Reachable() ) return null;
+         return WaitForServer();
+      }
+
+      private IEnumerator WaitForServer()
+      {
+         var last = DateTime.UtcNow;
+         while( true )
+         {
+            if( ( DateTime.UtcNow - last ).TotalSeconds >= 2 )
+            {
+               last = DateTime.UtcNow;
+               if( Reachable() ) yield break;
+            }
+            yield return null;
+         }
+      }
+
+      private bool Reachable()
+      {
+         try
+         {
+            using( var c = new TcpClient() )
+            {
+               var ar = c.BeginConnect( _host, _port, null, null );
+               var ok = ar.AsyncWaitHandle.WaitOne( 150 ) && c.Connected;
+               if( ok ) c.EndConnect( ar );
+               return ok;
+            }
+         }
+         catch
+         {
+            return false;
          }
       }
 
