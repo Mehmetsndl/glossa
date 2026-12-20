@@ -12,4 +12,3 @@ body += ("\n\n---\n**Kurulum:** `Glossa-Setup-" + v + ".exe` dosyasını indirip
          "Geliştirici: Mehmet · [Instagram @mehmet__sndl](https://instagram.com/mehmet__sndl) · "
          "[GitHub](https://github.com/Mehmetsndl) · lidnesdev@gmail.com")
 Path("release_notes.md").write_text(body, encoding="utf-8")
-print(body)
