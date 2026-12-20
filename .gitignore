@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+build/
+dist/
+release_notes.md
+packaging/version_info.txt
+# kullanıcı verisi
+ayarlar.toml
+ayarlar.yedek.toml
+ayarlar.bozuk*.toml
+profiller/
+araclar/
+indirilenler/
+hata_kaydi.txt
+bolgeler.json

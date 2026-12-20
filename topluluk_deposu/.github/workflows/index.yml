@@ -1,0 +1,33 @@
+name: Glossa paket listesi
+
+on:
+  push:
+    branches: [main]
+    paths: ["packs/**"]
+  pull_request:
+    paths: ["packs/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  index:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Paketleri denetle
+        if: github.event_name == 'pull_request'
+        run: python scripts/build_index.py --kontrol
+      - name: index.json üret ve kaydet
+        if: github.event_name != 'pull_request'
+        run: |
+          python scripts/build_index.py
+          git config user.name "glossa-bot"
+          git config user.email "glossa-bot@users.noreply.github.com"
+          git add index.json
+          git diff --cached --quiet || git commit -m "index.json güncellendi"
+          git push

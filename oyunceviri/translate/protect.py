@@ -1,0 +1,82 @@
+"""Değişkenleri ve etiketleri ({0}, %s, <color=...>, [E], \\n ...) çeviriden korur.
+
+Metindeki korunacak parçalar ⟦0⟧, ⟦1⟧ ... işaretleriyle değiştirilir, model bu işaretlere
+dokunmaz, çeviri gelince eski haline döndürülür. İşaretlerden biri kaybolursa çeviri
+geçersiz sayılır.
+"""
+
+from __future__ import annotations
+
+import re
+from collections import Counter
+from dataclasses import dataclass, field
+
+TOKEN_RE = re.compile(r"⟦(\d+)⟧")
+
+_PATTERNS = [
+    # Unreal çoğul/cinsiyet ifadeleri: {Count}|plural(one=item,other=items)
+    r"\{[^{}]+\}\|(?:plural|gender|ordinal|hpp)\((?:[^()]|\([^()]*\))*\)",
+    r"\{\{[^{}]*\}\}",                       # {{degisken}}
+    r"\{[^{}\s][^{}]{0,40}\}",               # {0} {name} {0:N2}
+    r"%%",                                    # %%
+    r"%(?:\d+\$)?[-+0#]*\d*(?:\.\d+)?(?:hh|h|ll|l)?[sdifuxXoeEgGcp@]",  # printf
+    r"</>",                                   # Unreal rich text kapanışı
+    r"</?[A-Za-z][A-Za-z0-9_.\-]*(?:[\s=][^<>]{0,80})?/?>",  # <color=#fff> <b> </b> <sprite name=x>
+    r"\[/?(?:b|i|u|s|color|size|url|img|center|quote|code|font|sprite|icon|key|action)(?:=[^\]]*)?\]",
+    r"\[[A-Z0-9][A-Z0-9 _+\-]{0,10}\]",       # [E] [LMB] [F1]  (tuş ipuçları)
+    r"\[[a-z_][a-z0-9_.]*\]",                  # [player_name]  (Ren'Py vb. değişkenler)
+    r"&(?:[a-zA-Z]+|#\d+|#x[0-9a-fA-F]+);",   # HTML varlıkları
+    r"\\[nrt]",                               # yazı olarak \n \t
+    r"\r?\n",                                 # gerçek satır sonu
+    r"\$[A-Za-z_][A-Za-z0-9_]*\$",            # $VARIABLE$
+]
+PROTECT_RE = re.compile("|".join(f"(?:{p})" for p in _PATTERNS))
+
+_LETTER_RE = re.compile(r"[^\W\d_]", re.UNICODE)
+
+
+@dataclass
+class Protected:
+    original: str
+    text: str                      # işaretli metin
+    tokens: list[str] = field(default_factory=list)
+    lead: str = ""                 # baştaki/sondaki boşluklar (modele gönderilmez)
+    trail: str = ""
+
+    def restore(self, translated: str) -> str | None:
+        """İşaretleri geri koyar. İşaretler eksik/fazlaysa None döner."""
+        found = Counter(int(m) for m in TOKEN_RE.findall(translated))
+        expected = Counter(range(len(self.tokens)))
+        if found != expected:
+            return None
+        return TOKEN_RE.sub(lambda m: self.tokens[int(m.group(1))], translated)
+
+
+def protect(text: str) -> Protected:
+    tokens: list[str] = []
+
+    def repl(m: re.Match) -> str:
+        tokens.append(m.group(0))
+        return f"⟦{len(tokens) - 1}⟧"
+
+    return Protected(text, PROTECT_RE.sub(repl, text), tokens)
+
+
+def needs_translation(text: str) -> bool:
+    """Harf içermeyen, sadece değişken/etiketten oluşan veya dosya yolu gibi duran
+    metinleri çevirmeye gerek yok."""
+    if not text or not text.strip():
+        return False
+    stripped = PROTECT_RE.sub(" ", text)
+    if not _LETTER_RE.search(stripped):
+        return False
+    s = text.strip()
+    if re.fullmatch(r"[\w\-./\\]+\.(?:png|jpg|wav|ogg|mp3|json|txt|uasset|prefab|asset|mat|dds|tga)", s, re.I):
+        return False
+    if re.fullmatch(r"https?://\S+", s):
+        return False
+    return True
+
+
+def token_count(text: str) -> int:
+    return len(TOKEN_RE.findall(text))

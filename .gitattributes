@@ -1,0 +1,7 @@
+* text=auto
+*.bat text eol=crlf
+*.iss text eol=crlf
+*.ico binary
+*.bmp binary
+*.png binary
+*.glossa binary

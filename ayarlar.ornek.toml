@@ -1,0 +1,87 @@
+# Glossa ayarları
+# kur.bat bu dosyayı "ayarlar.toml" adıyla kopyalar. Değişiklikleri ayarlar.toml'da yap.
+
+[ceviri]
+motor = "openai"        # openai (OpenAI uyumlu her servis) | deepl | test (internetsiz deneme)
+kaynak_dil = "en"       # oyunun orijinal dili
+hedef_dil = "tr"
+hitap = "sen"           # oyuncuya "sen" mi "siz" mi denilsin
+paket_boyutu = 40       # bir istekte kaç satır gönderilsin
+paket_karakter = 3500
+# Toplu çeviri (dosya yaması, oyun dosyalarından hazırlama) - hız ayarları
+toplu_paket_boyutu = 120    # bir istekte kaç satır (büyük = daha az istek, daha hızlı)
+toplu_paket_karakter = 9000
+toplu_es_zamanli = 8        # aynı anda kaç istek (ücretsiz kotada 429 hatası alırsan düşür)
+toplu_dusunme = "none"      # modelin düşünme adımı: none (kapalı, en hızlı) | low
+
+[openai]
+# --- Google Gemini (varsayılan, ücretsiz kullanım hakkı var) ---
+# Anahtar: https://aistudio.google.com/apikey
+base_url = "https://generativelanguage.googleapis.com/v1beta/openai/"
+api_key = ""
+model = "gemini-flash-latest"
+reasoning_effort = "low"    # hız için düşük tut; desteklemeyen modellerde "" yap
+json_modu = false
+zaman_asimi = 90
+
+# --- OpenAI ---
+# base_url = "https://api.openai.com/v1/"
+# model = "..."                 (OpenAI panelinde görünen güncel, ucuz bir model adını yaz)
+
+# --- OpenRouter (yüzlerce model tek anahtarla) ---
+# base_url = "https://openrouter.ai/api/v1/"
+
+# --- Ollama (bilgisayarında, tamamen ücretsiz ve internetsiz) ---
+# base_url = "http://localhost:11434/v1/"
+# api_key = "ollama"
+# model = "qwen3:8b"            (ollama pull qwen3:8b)
+# reasoning_effort = ""
+
+[deepl]
+api_key = ""            # ücretsiz anahtarlar ":fx" ile biter
+formalite = "prefer_less"
+
+[sunucu]
+port = 5005             # oyun içi çeviri (Unity) bu porttan çeviri ister
+
+[unity]
+# İndirme adresleri boşsa GitHub'dan en uygun sürüm otomatik bulunur.
+# IL2CPP oyunlarında sorun çıkarsa https://builds.bepinex.dev adresinden
+# "BepInEx-Unity.IL2CPP-win-x64-6.0.0-be.XXX" sürümünün linkini buraya yazabilirsin.
+bepinex_url = ""
+bepinex_il2cpp_url = ""
+xunity_url = ""
+xunity_il2cpp_url = ""
+yedek_font = ""         # Türkçe harfler kutucuk çıkarsa (TextMeshPro): örn. "arial"
+ugui_font = ""          # Türkçe harfler kutucuk çıkarsa (UGUI): örn. "Arial"
+
+[yama]
+aes_anahtari = ""       # şifreli Unreal pak dosyaları için (0x... biçiminde)
+turkce_harf_yoksa = "koru"   # koru | donustur  (oyunun fontunda ğ ş ı yoksa: ğ->g, ş->s, ı->i)
+
+[guncelleme]
+otomatik = true         # açılışta GitHub'dan yeni sürümü denetle
+atla = ""               # "Bu sürümü atla" dediğin sürüm
+
+[topluluk]
+depo = ""               # boş = Glossa kütüphanesi (Mehmetsndl/glossa-library); kendi deponu da yazabilirsin
+dal = "main"
+takma_ad = ""           # paylaştığın paketlerde görünecek adın
+github_anahtari = ""    # sadece yayınlamak için; indirmek için gerekmez
+
+[ocr]
+motor = "otomatik"      # otomatik (önce Windows OCR) | windows | rapidocr
+monitor = 1             # 1 = ana ekran
+yenileme_ms = 200       # altyazı alanı kaç ms'de bir kontrol edilsin
+konum = "ustune"        # ustune (orijinali kapatır) | ust | alt
+yazi_tipi = "Segoe UI"
+yazi_boyutu = 26        # piksel
+menu_sure_sn = 20       # F10 çevirisi kaç saniye ekranda kalsın (0 = tekrar basana kadar)
+ekran_hafiza = true     # çevrilen ekranları hatırla; ekran tekrar gelince çeviriyi anında göster
+ekran_kontrol_ms = 300  # tanınan ekran var mı diye kaç ms'de bir bakılsın
+baglam_satir = 4        # altyazı çevirirken önceki kaç satır bağlam olarak gönderilsin
+kisayol_panel = "<f7>"       # oyun içi menü
+kisayol_bolge = "<f8>"
+kisayol_altyazi = "<f9>"
+kisayol_menu = "<f10>"
+kisayol_cikis = "<ctrl>+<f12>"
