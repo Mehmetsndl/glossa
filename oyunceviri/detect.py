@@ -1,7 +1,7 @@
 """Oyun klasörünü inceler: motor (Unity/Unreal), mimari, anti-cheat, dil dosyaları.
 
 Buna göre hangi çeviri yönteminin güvenle kullanılabileceğine karar verir:
-    anti-cheat var        -> sadece OCR (oyuna hiç dokunulmaz)
+    anti-cheat var        -> oyun içi çeviri kapalı; dosya yaması oyun kapalıyken yapılır
     Unity                 -> oyun içi çeviri (hook)
     Unreal (.pak)         -> dosya yaması (.locres)
     açık dil dosyaları    -> dosya yaması
@@ -82,11 +82,9 @@ class GameInfo:
         """mod -> kullanılamıyorsa neden ('' = kullanılabilir)"""
         ac = ", ".join(sorted(set(self.anticheat)))
         modes = {"hook": "", "dosya": "", "ocr": ""}
-        if self.anticheat:
-            modes["hook"] = f"anti-cheat var ({ac}) - ban riski"
-            modes["dosya"] = f"anti-cheat var ({ac}) - ban riski"
-            return modes
-        if self.engine != "unity":
+        if self.anticheat:     # anti-cheat oyuna eklenti yüklenmesine izin vermez
+            modes["hook"] = f"{ac} oyuna eklenti yüklenmesine izin vermiyor; dosya yamasını ya da ekran çevirisini kullan"
+        elif self.engine != "unity":
             modes["hook"] = "sadece Unity oyunlarında çalışır"
         elif self.has_melonloader:
             modes["hook"] = "oyunda MelonLoader kurulu, BepInEx ile çakışır"
@@ -112,7 +110,7 @@ class GameInfo:
             eng += f" - {len(self.unreal_paks)} pak dosyası" + (" (IoStore)" if self.unreal_iostore else "")
         lines.append(f"Oyun motoru : {eng}")
         if self.anticheat:
-            lines.append("Anti-cheat  : " + ", ".join(sorted(set(self.anticheat))) + "  -> oyuna dokunulmayacak")
+            lines.append("Anti-cheat  : " + ", ".join(sorted(set(self.anticheat))) + "  -> dosya yaması oyun kapalıyken yapılır")
         else:
             lines.append("Anti-cheat  : bulunamadı")
         if self.text_files:

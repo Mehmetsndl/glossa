@@ -93,7 +93,7 @@ def is_installed(game_dir: Path) -> bool:
 
 def install(info: GameInfo, cfg: dict, log=print) -> Path:
     if info.anticheat:
-        raise HookError("Bu oyunda anti-cheat var; oyun içi çeviri kurulmayacak (ban riski). OCR modunu kullan.")
+        raise HookError("Bu oyunun anti-cheat'i eklenti yüklenmesine izin vermiyor. Dosya yamasını ya da ekran çevirisini kullan.")
     if info.engine != "unity":
         raise HookError("Oyun içi çeviri şimdilik yalnızca Unity oyunlarında çalışıyor.")
     if info.has_melonloader:

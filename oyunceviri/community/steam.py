@@ -66,3 +66,23 @@ def fetch(appid: str, kind: str = "kapak") -> Path | None:
     out.parent.mkdir(parents=True, exist_ok=True)
     miss.write_text("")
     return None
+
+
+STORE_SEARCH = "https://store.steampowered.com/api/storesearch/"
+
+
+def search(name: str, limit: int = 8, session=None) -> list[dict]:
+    """Oyun adını Steam mağazasında arar: [{"appid": "...", "name": "..."}]. İnternet yoksa []."""
+    name = re.sub(r"[™®©]", "", name or "").strip()
+    if len(name) < 2:
+        return []
+    s = session or requests
+    try:
+        r = s.get(STORE_SEARCH, params={"term": name, "l": "turkish", "cc": "TR"}, timeout=12)
+        items = r.json().get("items", []) if r.ok else []
+    except (requests.RequestException, ValueError):
+        return []
+    out = [{"appid": str(i["id"]), "name": i.get("name", "")} for i in items if i.get("type", "app") == "app"]
+    want = re.sub(r"[^a-z0-9]", "", name.lower())
+    out.sort(key=lambda x: re.sub(r"[^a-z0-9]", "", x["name"].lower()) != want)   # tam eşleşme başa
+    return out[:limit]

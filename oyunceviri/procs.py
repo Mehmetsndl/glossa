@@ -96,3 +96,35 @@ def list_game_windows() -> list[GameWindow]:
 
     user32.EnumWindows(cb, 0)
     return sorted(found.values(), key=lambda g: (not g.likely, g.title.lower()))
+
+
+def running_in(folder: Path) -> list[str]:
+    """Klasörün içinden çalışan programların adları (oyun açık mı?). Windows dışında []."""
+    if sys.platform != "win32":
+        return []
+    import ctypes
+    from ctypes import wintypes
+    folder = Path(folder).resolve()
+    psapi, kernel32 = ctypes.windll.psapi, ctypes.windll.kernel32
+    arr = (wintypes.DWORD * 4096)()
+    needed = wintypes.DWORD()
+    if not psapi.EnumProcesses(ctypes.byref(arr), ctypes.sizeof(arr), ctypes.byref(needed)):
+        return []
+    names = []
+    for pid in arr[: needed.value // ctypes.sizeof(wintypes.DWORD)]:
+        h = kernel32.OpenProcess(0x1000, False, pid)
+        if not h:
+            continue
+        try:
+            buf = ctypes.create_unicode_buffer(1024)
+            size = wintypes.DWORD(1024)
+            if kernel32.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(size)):
+                p = Path(buf.value)
+                try:
+                    p.resolve().relative_to(folder)
+                    names.append(p.name)
+                except ValueError:
+                    pass
+        finally:
+            kernel32.CloseHandle(h)
+    return sorted(set(names))

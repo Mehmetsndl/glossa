@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (QComboBox, QDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QPushButton, QTextEdit,
                                QVBoxLayout, QWidget)
 
@@ -349,46 +349,162 @@ class PackDialog(QDialog):
 
 
 class PublishDialog(QDialog):
+    """Yayınla: oyunun adı ve Steam kapağı kendiliğinden gelir; hesap gerekmez."""
+
+    _matches = Signal(list)
+    _cover = Signal(str, object)
+
     def __init__(self, parent, pk: Pack, author: str):
         super().__init__(parent)
         self.setWindowTitle("Toplulukta yayınla")
-        self.resize(560, 470)
-        self.author, self.notes = author, ""
-        lay = QVBoxLayout(self)
-        lay.setContentsMargins(26, 22, 26, 22)
-        lay.setSpacing(12)
-        lay.addWidget(_label(pk.game, "bigName"))
+        self.resize(760, 520)
+        self.pk = pk
+        self.author, self.notes, self.appid = author, "", pk.appid
+        self.game = pk.game
+        root = QHBoxLayout(self)
+        root.setContentsMargins(24, 24, 24, 22)
+        root.setSpacing(24)
+
+        self.art = QLabel()
+        self.art.setFixedSize(220, 330)
+        self.art.setAlignment(Qt.AlignCenter)
+        self.art.setStyleSheet(f"background:{theme.CARD}; border-radius:12px;")
+        self._set_placeholder()
+        root.addWidget(self.art, 0, Qt.AlignTop)
+
+        lay = QVBoxLayout()
+        lay.setSpacing(10)
+        self.title = QLineEdit(pk.game)
+        self.title.setObjectName("titleEdit")
+        self.title.setStyleSheet("font-size:24px; font-weight:800; background:transparent; padding:2px 0;")
+        self.title.editingFinished.connect(self._title_changed)
+        lay.addWidget(self.title)
+        self.match = QComboBox()
+        self.match.addItem("Steam'de aranıyor…", "")
+        self.match.setEnabled(False)
+        self.match.currentIndexChanged.connect(self._match_changed)
+        lay.addWidget(self.match)
+
         stats = QHBoxLayout()
-        stats.setSpacing(36)
+        stats.setSpacing(32)
         stats.addWidget(stat_block(_num(len(pk.entries)), "satır"))
         stats.addWidget(stat_block(_num(pk.reviewed), "elle düzeltilmiş"))
         stats.addWidget(stat_block(f"{max(1, len(pk.to_bytes()) // 1024)} KB", "paket"))
         stats.addStretch(1)
+        lay.addSpacing(4)
         lay.addLayout(stats)
-        lay.addWidget(_label("Görünecek adın", "muted"))
+        lay.addSpacing(4)
+
         self.name = QLineEdit(author)
-        self.name.setPlaceholderText("takma ad")
+        self.name.setPlaceholderText("Adın (isteğe bağlı; boş kalırsa “anonim”)")
         lay.addWidget(self.name)
-        lay.addWidget(_label("Not (isteğe bağlı)", "muted"))
         self.text = QTextEdit()
         self.text.setObjectName("notes")
-        self.text.setPlaceholderText("Ör. Ana hikaye ve menüler tamam, yan görevlerde eksik olabilir. "
-                                     "Oyun sürümü 1.2.")
-        self.text.setFixedHeight(110)
+        self.text.setPlaceholderText("Not (isteğe bağlı): ör. ana hikaye ve menüler tamam, oyun sürümü 1.2.")
+        self.text.setFixedHeight(96)
         lay.addWidget(self.text)
-        lay.addWidget(_label("Paket herkese açık bir GitHub deposuna çekme isteği olarak gönderilir. Pakette oyunun "
-                             "orijinal metni yoktur; sadece parmak izi ve Türkçe çeviri bulunur.", "small", True))
+        lay.addWidget(_label("Hesap gerekmez. Paket onaylandıktan sonra herkesin Mağaza'sında görünür. "
+                             "Pakette oyunun orijinal metni yoktur, sadece çeviri bulunur.", "small", True))
         lay.addStretch(1)
         row = QHBoxLayout()
         row.addStretch(1)
         row.addWidget(_btn("Vazgeç", None, self.reject))
-        row.addWidget(_btn("Yayınla", "primary", self._ok))
+        self.go = _btn("Yayınla", "primary", self._ok)
+        row.addWidget(self.go)
         lay.addLayout(row)
+        root.addLayout(lay, 1)
+
+        self.name.setFocus()
+        self._matches.connect(self._fill_matches)
+        self._cover.connect(self._show_cover)
+        self._search(pk.game)
+        if pk.appid:
+            self._load_cover(pk.appid)
+
+    # -- Steam eşleşmesi ve kapak
+    def _search(self, name: str) -> None:
+        import threading
+        from ..community import steam
+
+        def work():
+            self._matches.emit(steam.search(name))
+        threading.Thread(target=work, daemon=True).start()
+
+    def _fill_matches(self, items: list) -> None:
+        self.match.blockSignals(True)
+        self.match.clear()
+        ids = [i["appid"] for i in items]
+        if self.appid and self.appid not in ids:
+            self.match.addItem(f"Steam · {self.appid}", self.appid)
+        for i in items:
+            self.match.addItem(f"Steam · {i['name']}", i["appid"])
+        self.match.addItem("Steam'de yok", "")
+        idx = self.match.findData(self.appid) if self.appid else (0 if items else self.match.count() - 1)
+        self.match.setCurrentIndex(max(0, idx))
+        self.match.setEnabled(True)
+        self.match.blockSignals(False)
+        self._match_changed(self.match.currentIndex())
+
+    def _match_changed(self, _i: int) -> None:
+        appid = self.match.currentData() or ""
+        self.appid = appid
+        if appid:
+            self._load_cover(appid)
+        else:
+            self._set_placeholder()
+
+    def _title_changed(self) -> None:
+        t = self.title.text().strip()
+        if t and t != self.game:
+            self.game = t
+            if not self.pk.appid:
+                self.match.setEnabled(False)
+                self._search(t)
+
+    def _load_cover(self, appid: str) -> None:
+        import threading
+        from ..community import steam
+
+        def work():
+            self._cover.emit(appid, steam.fetch(appid, "kapak"))
+        threading.Thread(target=work, daemon=True).start()
+
+    def _show_cover(self, appid: str, path) -> None:
+        if appid != self.appid:
+            return
+        from PySide6.QtGui import QPixmap
+        pm = QPixmap(str(path)) if path else QPixmap()
+        if pm.isNull():
+            return self._set_placeholder()
+        self.art.setPixmap(_rounded(pm.scaled(self.art.size(), Qt.KeepAspectRatioByExpanding,
+                                              Qt.SmoothTransformation), self.art.size(), 12))
+
+    def _set_placeholder(self) -> None:
+        from .widgets import placeholder_art
+        self.art.setPixmap(_rounded(placeholder_art(self.game if hasattr(self, "game") else self.pk.game,
+                                                    220, 330), self.art.size(), 12))
 
     def _ok(self):
+        self.game = self.title.text().strip()[:120] or self.pk.game
         self.author = self.name.text().strip()[:40]
         self.notes = self.text.toPlainText().strip()[:600]
         self.accept()
+
+
+def _rounded(pm, size, radius):
+    from PySide6.QtGui import QPainter, QPainterPath, QPixmap
+    out = QPixmap(size)
+    out.fill(Qt.transparent)
+    p = QPainter(out)
+    p.setRenderHint(QPainter.Antialiasing)
+    path = QPainterPath()
+    path.addRoundedRect(0, 0, size.width(), size.height(), radius, radius)
+    p.setClipPath(path)
+    x = (pm.width() - size.width()) // 2
+    y = (pm.height() - size.height()) // 2
+    p.drawPixmap(-x, -y, pm)
+    p.end()
+    return out
 
 
 __all__ = ["StorePage", "PackDialog", "PublishDialog", "slugify", "profile_dir"]

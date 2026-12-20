@@ -5,8 +5,10 @@ Depo düzeni (şablon: topluluk_deposu/):
     index.json                      tüm paketlerin bilgisi (GitHub Action ile kendiliğinden güncellenir)
     packs/<oyun-adi>/<id>.glossa    paketler
 
-Yayınlama: kullanıcının GitHub anahtarıyla depo çatallanır (fork), paket yeni bir dala
-yüklenir ve çekme isteği (pull request) açılır. Depo sahibi onaylayınca paket herkese görünür.
+Yayınlama (hesapsız): paket, kütüphanenin ayar.json dosyasında yazan gönderim sunucusuna
+(Cloudflare Worker, kaynak: topluluk_deposu/sunucu/) yollanır; sunucu kütüphanede çekme isteği
+açar. Depo sahibi onaylayınca paket herkese görünür. Ayarlarda GitHub anahtarı varsa eski yol
+(çatal + çekme isteği kullanıcının kendi hesabıyla) kullanılır.
 """
 
 from __future__ import annotations
@@ -115,8 +117,47 @@ class Registry:
             raise RegistryError(f"GitHub izin vermedi: {r.json().get('message', '') if r.content else ''}")
         return r
 
+    def submit_url(self) -> str:
+        """Gönderim sunucusunun adresi kütüphanedeki ayar.json'da durur; program güncellemeden değişebilir."""
+        try:
+            r = self.s.get(f"{self.raw}/{self.repo}/{self.branch}/ayar.json", timeout=15)
+            if r.ok:
+                return str(r.json().get("gonderim_adresi") or "").strip()
+        except (requests.RequestException, ValueError):
+            pass
+        return ""
+
+    def submit(self, pack: Pack, url: str = "", log=print) -> str:
+        """Hesapsız gönderim. Çekme isteği adresini döndürür."""
+        url = url or self.submit_url()
+        if not url:
+            raise RegistryError("Topluluk gönderimi henüz açılmadı. Paketi “Dosya olarak dışa aktar” ile "
+                                "paylaşabilirsin.")
+        info = {k: v for k, v in pack.meta().items() if k in (
+            "id", "game", "appid", "author", "notes", "entries", "reviewed", "model", "engine", "version")}
+        log("Paket gönderiliyor...")
+        try:
+            r = self.s.post(url.rstrip("/") + "/gonder", data=base64.b64encode(pack.to_bytes()), timeout=180,
+                            headers={"Content-Type": "text/plain",
+                                     "X-Glossa-Bilgi": base64.b64encode(json.dumps(info).encode()).decode(),
+                                     "User-Agent": f"Glossa/{pack.version}"})
+        except requests.RequestException as e:
+            raise RegistryError(f"Gönderim sunucusuna ulaşılamadı: {e}") from e
+        try:
+            d = r.json()
+        except ValueError:
+            d = {}
+        if r.status_code == 429:
+            raise RegistryError(d.get("hata") or "Çok sık gönderim yapıldı; biraz sonra tekrar dene.")
+        if not r.ok or not d.get("adres"):
+            raise RegistryError(d.get("hata") or f"Gönderilemedi (HTTP {r.status_code}).")
+        return d["adres"]
+
+    def publish_any(self, pack: Pack, log=print) -> str:
+        return self.publish(pack, log) if self.token else self.submit(pack, log=log)
+
     def publish(self, pack: Pack, log=print) -> str:
-        """Paketi çekme isteği olarak gönderir. PR adresini döndürür."""
+        """Kullanıcının kendi GitHub anahtarıyla çekme isteği açar. PR adresini döndürür."""
         me = self._gh("GET", "/user")
         if not me.ok:
             raise RegistryError(f"GitHub kullanıcısı alınamadı ({me.status_code}).")

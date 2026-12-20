@@ -26,6 +26,8 @@ BLUE = "#6cb6ff"
 MONO = '"Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace'
 
 CHECK = (Path(__file__).parent / "assets" / "check.svg").as_posix()
+ARROW_UP = (Path(__file__).parent / "assets" / "up.svg").as_posix()
+ARROW_DOWN = (Path(__file__).parent / "assets" / "down.svg").as_posix()
 
 QSS = f"""
 * {{ font-family: "Segoe UI Variable Text", "Segoe UI", "Inter", "Noto Sans", sans-serif; font-size: 13px; color: {TEXT_2}; }}
@@ -83,7 +85,16 @@ QLineEdit, QComboBox, QSpinBox, QFontComboBox {{
 }}
 QLineEdit:focus, QComboBox:focus, QSpinBox:focus {{ border-color: {ACCENT}; }}
 QLineEdit#search {{ border-radius: 19px; padding: 9px 16px 9px 16px; min-width: 260px; background: {CARD}; }}
-QComboBox::drop-down {{ border: none; width: 22px; }}
+QComboBox::drop-down {{ border: none; width: 26px; }}
+QComboBox::down-arrow {{ image: url({ARROW_DOWN}); width: 12px; height: 12px; }}
+QSpinBox {{ padding-right: 30px; }}
+QSpinBox::up-button, QSpinBox::down-button {{ subcontrol-origin: border; width: 26px; border: none; border-left: 1px solid {BORDER}; background: transparent; }}
+QSpinBox::up-button {{ subcontrol-position: top right; border-top-right-radius: 8px; }}
+QSpinBox::down-button {{ subcontrol-position: bottom right; border-bottom-right-radius: 8px; border-top: 1px solid {BORDER}; }}
+QSpinBox::up-button:hover, QSpinBox::down-button:hover {{ background: {HOVER}; }}
+QSpinBox::up-arrow {{ image: url({ARROW_UP}); width: 10px; height: 10px; }}
+QSpinBox::down-arrow {{ image: url({ARROW_DOWN}); width: 10px; height: 10px; }}
+QSpinBox::up-arrow:disabled, QSpinBox::down-arrow:disabled {{ image: none; }}
 QComboBox QAbstractItemView {{ background: {CARD_2}; border: 1px solid {BORDER}; selection-background-color: {HOVER}; outline: none; }}
 QListWidget {{ background: transparent; border: none; outline: none; }}
 QListWidget::item {{ background: {CARD}; border-radius: 10px; margin: 0 0 6px 0; }}

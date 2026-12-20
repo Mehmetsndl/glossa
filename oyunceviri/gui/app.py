@@ -470,13 +470,6 @@ class GamesPage(QWidget):
     def publish(self) -> None:
         from ..community.pack import PackError, build
         c = self.main.cfg.get("topluluk", {})
-        if not c.get("github_anahtari"):
-            QMessageBox.information(self, "GitHub anahtarı gerekli",
-                                    "Yayınlamak için bir GitHub hesabı ve anahtar gerekiyor. Ayarlar > Topluluk "
-                                    "bölümünde “Anahtar oluştur”a tıkla, oluşan anahtarı yapıştır ve Kaydet'e bas.\n\n"
-                                    "İndirmek için buna gerek yok.")
-            self.main.go_settings()
-            return
         try:
             pk = build(profile_dir(self.info.name), self.info.name, **self._pack_meta())
         except PackError as e:
@@ -484,12 +477,14 @@ class GamesPage(QWidget):
         dlg = PublishDialog(self, pk, c.get("takma_ad", ""))
         if not dlg.exec():
             return
-        pk.author, pk.notes = dlg.author, dlg.notes
+        pk.game, pk.appid = dlg.game, dlg.appid
+        pk.author, pk.notes = dlg.author or "anonim", dlg.notes
         if dlg.author != c.get("takma_ad", ""):
             self.main.save_value("topluluk", "takma_ad", dlg.author)
+            self.main.cfg.setdefault("topluluk", {})["takma_ad"] = dlg.author
         from ..community.registry import from_config
         self.main.toast("Paket gönderiliyor…")
-        t = self.main.run(lambda task: from_config(self.main.cfg).publish(pk, task.message.emit))
+        t = self.main.run(lambda task: from_config(self.main.cfg).publish_any(pk, task.message.emit), key="yayin")
         t.done.connect(self._published)
         t.failed.connect(lambda e: self.main.error("Yayınlanamadı", e))
 
@@ -523,7 +518,7 @@ class GamesPage(QWidget):
         if info.arch:
             self.chips.addWidget(chip("Mimari", info.arch))
         if info.anticheat:
-            self.chips.addWidget(chip("Anti-cheat", ", ".join(sorted(set(info.anticheat))), RED))
+            self.chips.addWidget(chip("Anti-cheat", ", ".join(sorted(set(info.anticheat))), AMBER))
         else:
             self.chips.addWidget(chip("Anti-cheat", "yok", GREEN))
         if info.text_files:
@@ -534,18 +529,20 @@ class GamesPage(QWidget):
             online = False
         self.online.blockSignals(True)
         self.online.setChecked(bool(online))
-        self.online.setEnabled(not info.anticheat)
+        self.online.setEnabled(True)
         self.online.blockSignals(False)
         for c in (self.hook, self.patch, self.ocr, self.share):
             c.setEnabled(True)
         self._apply_modes()
+        if info.anticheat and not self.modes()["dosya"] and self.patch.status.property("persist") is not True:
+            self.patch.set_status("Yama oyun kapalıyken uygulanır. Oyun açılmazsa ya da dosya doğrulaması "
+                                  "isterse “Geri al”a bas.", MUTED)
         self._refresh_share()
 
     def modes(self) -> dict[str, str]:
         m = self.info.available_modes()
         if self.online.isChecked():
-            for k in ("hook", "dosya"):
-                m[k] = m[k] or "Çevrimiçi oyun: güvenlik için kapalı (ban riski)"
+            m["hook"] = m["hook"] or "Çevrimiçi oyunda oyun içi çeviri kapalı; dosya yamasını kullan"
         return m
 
     def _apply_modes(self) -> None:
@@ -1203,42 +1200,6 @@ class SettingsPage(QWidget):
         c.addLayout(g)
         root.addWidget(f)
 
-        f, c = card("Topluluk", "Çeviri paketlerini paylaşmak ve indirmek için. İndirmek için sadece depo adı yeterli; "
-                                "yayınlamak için GitHub anahtarı da gerekir.")
-        g = QGridLayout()
-        g.setHorizontalSpacing(16)
-        g.setVerticalSpacing(12)
-        g.addWidget(label("Depo", "muted"), 0, 0)
-        self.repo = QLineEdit()
-        from ..community.registry import DEFAULT_REPO
-        self.repo.setPlaceholderText(f"boş bırakırsan: {DEFAULT_REPO}")
-        g.addWidget(self.repo, 0, 1)
-        g.addWidget(label("Takma ad", "muted"), 1, 0)
-        self.nick = QLineEdit()
-        self.nick.setPlaceholderText("paylaştığın paketlerde görünür")
-        g.addWidget(self.nick, 1, 1)
-        g.addWidget(label("GitHub anahtarı", "muted"), 2, 0)
-        tl = QHBoxLayout()
-        self.gh = QLineEdit()
-        self.gh.setEchoMode(QLineEdit.Password)
-        self.gh.setPlaceholderText("sadece yayınlamak için")
-        tl.addWidget(self.gh, 1)
-        tl.addWidget(button("Anahtar oluştur ↗", "link", lambda: webbrowser.open(
-            "https://github.com/settings/tokens/new?scopes=public_repo&description=Glossa")))
-        g.addLayout(tl, 2, 1)
-        g.setColumnStretch(1, 1)
-        c.addLayout(g)
-        row = QHBoxLayout()
-        row.addWidget(button("Kaydet", "primary", self._save_community))
-        row.addWidget(label("Paketler herkese açık Glossa kütüphanesinde durur; gönderilenler onaylanınca "
-                            "Mağaza'da görünür.", "small", True), 1)
-        from .update import open_url
-        from ..about import LIBRARY_REPO
-        row.addWidget(button("Kütüphaneyi GitHub'da aç ↗", "link",
-                             lambda: open_url(f"https://github.com/{LIBRARY_REPO}")))
-        c.addLayout(row)
-        root.addWidget(f)
-
         from .update import AboutCard
         root.addWidget(AboutCard(main, main.updates))
 
@@ -1279,10 +1240,6 @@ class SettingsPage(QWidget):
         (self.siz if cfg["ceviri"].get("hitap") == "siz" else self.sen).setChecked(True)
         self.translit.setChecked(cfg["yama"].get("turkce_harf_yoksa") == "donustur")
         self.workers.setValue(int(cfg["ceviri"].get("toplu_es_zamanli", 8)))
-        t = cfg.get("topluluk", {})
-        self.repo.setText(t.get("depo", ""))
-        self.nick.setText(t.get("takma_ad", ""))
-        self.gh.setText(t.get("github_anahtari", ""))
         self.batch.setValue(int(cfg["ceviri"].get("toplu_paket_boyutu", 120)))
         self._loading = False
         self._service_changed(idx, fill=False)
@@ -1383,15 +1340,6 @@ class SettingsPage(QWidget):
         self.model.addItems(good + [m for m in models if m not in good])
         self.model.setEditText(cur)
         self.model.showPopup()
-
-    def _save_community(self) -> None:
-        repo = self.repo.text().strip().removeprefix("https://github.com/").strip("/")
-        self.main.save_value("topluluk", "depo", repo)
-        self.main.save_value("topluluk", "takma_ad", self.nick.text().strip())
-        self.main.save_value("topluluk", "github_anahtari", self.gh.text().strip())
-        self.main.reload_config()
-        self.main.store.loaded = False
-        self.main.toast("Topluluk ayarları kaydedildi")
 
     def _pref(self, section: str, key: str, value) -> None:
         if getattr(self, "_loading", False):

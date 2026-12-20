@@ -10,10 +10,8 @@ Program oyunu inceler ve **o oyunda çalışan en iyi yöntemi kendisi seçer**.
 | **2. Dosya yaması** | Oyunun İngilizce dil dosyalarını toplu olarak çevirir. | Unreal oyunları (.locres), json/csv/po/txt dil dosyası olan oyunlar | Çok iyi. Çeviriyi oynamadan önce Excel'de düzeltebilirsin. |
 | **3. Ekran çevirisi (OCR)** | Ekrandaki yazıyı okur, Türkçesini oyunun üstüne yazar. | **Her oyunda** çalışır (EA, Ubisoft, 2K, online oyunlar dahil) | İyi. Yarım ile 2 saniye arası gecikme olur. |
 
-### Anti-cheat koruması
-Oyun klasöründe Easy Anti-Cheat, BattlEye, EA Javelin, Vanguard, Ricochet, GameGuard vb. bulunursa **1. ve 2. yöntem tamamen kapatılır**, sadece OCR kullanılır. OCR oyunun dosyalarına ve belleğine hiç dokunmaz; ekran görüntüsü alıp üstüne bir pencere koyar. Sihirbaz ayrıca oyunu çevrimiçi oynayıp oynamadığını sorar. "Evet" dersen yine sadece OCR açık kalır.
-
-> Anti-cheat tespiti dosya adlarına bakar ve kusursuz değildir. Çevrimiçi/rekabetçi oyunlarda 1. ve 2. yöntemi **hiçbir zaman** kullanma.
+### Anti-cheat olan oyunlar
+Oyun klasöründe Easy Anti-Cheat, BattlEye, EA Javelin, Vanguard vb. bulunursa **1. yöntem (oyun içi çeviri) kapanır**, çünkü anti-cheat oyuna eklenti yüklenmesine izin vermez. **2. yöntem (dosya yaması) açık kalır**: yama oyun kapalıyken uygulanır, oyun açıkken program uygulamayı reddeder. Oyun yamayla açılmazsa ya da dosya doğrulaması isterse oyun sayfasında **Geri al**'a bas. Ekran çevirisi (3. yöntem) her zaman kullanılabilir.
 
 ---
 
@@ -46,7 +44,7 @@ Soldaki menüde beş sayfa var:
 ### Çevirini paylaşmak
 Oyun sayfasının en altındaki Topluluk bölümünde üç düğme var:
 - **Dosya olarak dışa aktar:** Bir `.glossa` paket dosyası üretir. Arkadaşın bu dosyayı **Paket içe aktar** ile kurar. Sunucu gerekmez.
-- **Toplulukta yayınla:** Paket topluluk kütüphanesine gönderilir. Kütüphane sahibi onaylayınca herkesin Mağaza sayfasında görünür.
+- **Toplulukta yayınla:** Oyunun adı ve Steam kapağı kendiliğinden gelir; hesap gerekmez. Paket kütüphane sahibi onaylayınca herkesin Mağaza sayfasında görünür.
 - **Paket içe aktar:** Başkasının paketini kurar.
 
 Pakette oyunun **orijinal metni yoktur**. Her satır için yalnızca orijinal metnin parmak izi ve Türkçe karşılığı bulunur. Paketi kuran kişinin programı, kendi oyunundaki ya da ekranda okuduğu metinle eşleştirme yapar. Paket kurulunca o oyunun ekran çevirisi, oyun içi çevirisi ve dosya yaması önce bu çevirileri kullanır; yapay zekâya sadece eksik satırlar sorulur.

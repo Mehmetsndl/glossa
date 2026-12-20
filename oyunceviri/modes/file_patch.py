@@ -141,8 +141,6 @@ def _loose_sources(info: GameInfo, profile: Path, work: Path, log) -> list[dict]
 def extract(info: GameInfo, cfg: dict, profile: Path, log=print, read_only: bool = False) -> int:
     """Dil dosyalarını okuyup çeviri tablosunu hazırlar. Oyun dosyalarına yazmaz.
     read_only=True: anti-cheat olsa da çalışır (sadece okur; ekran çevirisi bu tabloyu kullanır)."""
-    if info.anticheat and not read_only:
-        raise PatchError("Anti-cheat olan oyunlarda dosya yaması yapılmaz (ban riski).")
     work = profile / "yama"
     if (work / "orijinal").exists():
         shutil.rmtree(work / "orijinal")
@@ -224,8 +222,11 @@ def translate_table(translator: Translator, profile: Path, log=print, workers: i
 # ------------------------------------------------------------------ 3. uygula
 
 def apply(info: GameInfo, cfg: dict, profile: Path, log=print) -> None:
-    if info.anticheat:
-        raise PatchError("Anti-cheat olan oyunlarda dosya yaması yapılmaz (ban riski).")
+    from ..procs import running_in
+    busy = running_in(info.root)
+    if busy:
+        raise PatchError(f"Oyun açık ({', '.join(busy)}). Oyunu tamamen kapatıp tekrar dene; "
+                         "yama oyun kapalıyken uygulanır.")
     state = _state(profile)
     sources = state.get("kaynaklar") or []
     if not sources:
@@ -315,6 +316,10 @@ def is_applied(profile: Path) -> bool:
 
 
 def restore(info: GameInfo, profile: Path, log=print) -> None:
+    from ..procs import running_in
+    busy = running_in(info.root)
+    if busy:
+        raise PatchError(f"Oyun açık ({', '.join(busy)}). Oyunu kapatıp tekrar dene.")
     state = _state(profile)
     applied = state.get("uygulanan") or {}
     n = 0

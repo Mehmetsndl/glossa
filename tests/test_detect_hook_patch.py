@@ -272,3 +272,12 @@ def test_file_patch_unreal_with_fake_repak(tmp_path, cfg, monkeypatch):
     assert detect(game).has_our_install
     file_patch.restore(detect(game), profile, lambda *_: None)
     assert not (paks / "~mods").exists()
+
+
+def test_anticheat_allows_file_patch_but_not_hook(tmp_path):
+    from oyunceviri.detect import GameInfo
+    info = GameInfo(root=tmp_path, name="X", engine="unreal", anticheat=["Easy Anti-Cheat"],
+                    unreal_paks=[tmp_path / "a.pak"])
+    m = info.available_modes()
+    assert m["dosya"] == "" and m["hook"] and "ban" not in m["hook"]
+    assert info.recommended_mode() == "dosya"

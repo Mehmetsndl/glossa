@@ -2,6 +2,13 @@
 
 Yeni sürüm çıkarırken en üste `## 0.x.y` başlığıyla ekle; bu bölüm GitHub sürüm açıklaması ve programdaki "Yenilikler" penceresi olur.
 
+## 0.3.1
+- Toplulukta yayınlamak için hesap ya da anahtar gerekmez: “Yayınla”ya bas, gitsin.
+- Yayınla penceresinde oyunun adı ve Steam kapağı kendiliğinden gelir; Steam dışı kurulu oyunlar da adından bulunur.
+- Ayarlar'daki Topluluk bölümü kaldırıldı.
+- Anti-cheat olan oyunlarda dosya yaması artık kullanılabilir; yama oyun kapalıyken uygulanır.
+- Ayarlar'daki sayı kutularının ve açılır listelerin okları görünür oldu.
+
 ## 0.3.0
 - Glossa artık kurulum dosyasıyla geliyor: Python ya da `kur.bat` gerekmez.
 - Otomatik güncelleme: yeni sürüm çıkınca program haber verir, tek tıkla indirip kurar ve yeniden açılır.
