@@ -1,13 +1,18 @@
 """Yerel çeviri sunucusu.
 
-XUnity.AutoTranslator'ın "CustomTranslate" ucu oyundaki her yeni metni şu adrese sorar:
+Glossa'nın XUnity eklentisi (GlossaTranslate.dll) biriken metinleri tek istekte yollar:
+    POST http://127.0.0.1:<port>/toplu
+    gövde: "from=en", "to=tr" satırları, sonra her satırda bir metin (UTF-8, base64)
+    yanıt: aynı sırayla her satırda bir çeviri (UTF-8, base64)
+Eklenti yüklenemezse XUnity'nin hazır "CustomTranslate" ucu yedek olarak tek tek sorar:
     GET http://127.0.0.1:<port>/translate?from=en&to=tr&text=<metin>
-Cevap gövdesinde sadece çeviri metni döner. Hata olursa 500 döneriz ki XUnity
-İngilizceyi "çeviri" diye kaydetmesin.
+Hata olursa 500 döneriz ki XUnity İngilizceyi "çeviri" diye kaydetmesin.
 """
 
 from __future__ import annotations
 
+import base64
+import binascii
 import json
 import threading
 import time
@@ -57,6 +62,40 @@ def make_handler(translator: Translator, log, state: dict):
                 body = json.dumps({"durum": "calisiyor", **state, **translator.stats}, ensure_ascii=False)
                 return self._send(200, body, "application/json; charset=utf-8")
             return self._send(404, "not found")
+
+        def do_POST(self):
+            if urlparse(self.path).path != "/toplu":
+                return self._send(404, "not found")
+            raw = self.rfile.read(int(self.headers.get("Content-Length") or 0)).decode("utf-8", "replace")
+            try:
+                texts = [base64.b64decode(ln).decode("utf-8") for ln in raw.splitlines()
+                         if ln and "=" not in ln[:5]]
+            except (binascii.Error, UnicodeDecodeError):
+                return self._send(400, "bad request")
+            state["son_istek"] = time.time()
+            state["istek"] += 1
+            state["toplu"] = state.get("toplu", 0) + 1
+            state["metin"] = state.get("metin", 0) + len(texts)
+            before = translator.stats.get("onbellek", 0)
+            try:
+                out = translator.translate_many(texts, strict=True, keep_failed=False)
+                for i, t in enumerate(out):       # paket içinde düşenleri bir kez tek tek dene
+                    if t is None:
+                        out[i] = translator.translate(texts[i], strict=True, keep_failed=False)
+            except Exception as e:  # noqa: BLE001
+                state["hata"] += 1
+                log(f"  ! {len(texts)} satırlık paket çevrilemedi: {e}")
+                return self._send(500, "translation failed")
+            failed = [texts[i] for i, t in enumerate(out) if t is None]
+            if failed:
+                state["hata"] += 1
+                log(f"  ! {len(failed)} satır çevrilemedi (değişkenler/etiketler korunamadı): {_short(failed[0])}")
+                return self._send(500, "translation failed")
+            hits = translator.stats.get("onbellek", 0) - before
+            log(f"  {len(texts)} satır tek istekte çevrildi" + (f" ({hits} önbellekten)" if hits else "")
+                + f": {_short(texts[0], 40)} -> {_short(out[0], 40)}")
+            body = "".join(base64.b64encode(t.encode("utf-8")).decode() + "\n" for t in out)
+            return self._send(200, body)
 
     return Handler
 

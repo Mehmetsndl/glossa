@@ -1,0 +1,81 @@
+// Glossa çevirmen eklentisi (XUnity.AutoTranslator için)
+//
+// XUnity'nin hazır "CustomTranslate" ucu her metni ayrı bir istekle sorar. Bu eklenti kuyrukta
+// biriken metinleri tek istekte (varsayılan 40'a kadar) Glossa'nın yerel sunucusuna yollar;
+// Glossa da hepsini yapay zekâya tek seferde çevirtir. Daha hızlı ve daha az istek harcar.
+//
+// İstek: POST <Url>  gövde: her satırda bir metin (UTF-8, base64)
+// Yanıt: aynı sırayla her satırda bir çeviri (UTF-8, base64)
+
+using System;
+using System.Text;
+using XUnity.AutoTranslator.Plugin.Core.Endpoints;
+using XUnity.AutoTranslator.Plugin.Core.Endpoints.Http;
+using XUnity.AutoTranslator.Plugin.Core.Web;
+
+namespace GlossaTranslate
+{
+   internal class GlossaTranslateEndpoint : HttpEndpoint
+   {
+      private string _url;
+      private int _batch = 40;
+      private int _concurrency = 2;
+
+      public override string Id => "GlossaTranslate";
+
+      public override string FriendlyName => "Glossa";
+
+      public override int MaxConcurrency => _concurrency;
+
+      public override int MaxTranslationsPerRequest => _batch;
+
+      public override void Initialize( IInitializationContext context )
+      {
+         _url = context.GetOrCreateSetting( "Glossa", "Url", "http://127.0.0.1:5005/toplu" );
+         _batch = Clamp( context.GetOrCreateSetting( "Glossa", "MaxTranslationsPerRequest", 40 ), 1, 200 );
+         _concurrency = Clamp( context.GetOrCreateSetting( "Glossa", "MaxConcurrency", 2 ), 1, 8 );
+         var delay = context.GetOrCreateSetting( "Glossa", "BatchDelay", 0.25f );   // kuyruk dolsun diye kısa bekleme
+
+         if( string.IsNullOrEmpty( _url ) ) throw new EndpointInitializationException( "Glossa: Url ayarı boş." );
+         context.DisableCertificateChecksFor( new Uri( _url ).Host );
+         context.SetTranslationDelay( Math.Max( 0.1f, Math.Min( 2f, delay ) ) );
+         context.DisableSpamChecks();
+      }
+
+      public override void OnCreateRequest( IHttpRequestCreationContext context )
+      {
+         var texts = context.UntranslatedTexts;
+         var body = new StringBuilder();
+         body.Append( "from=" ).Append( context.SourceLanguage ).Append( '\n' );
+         body.Append( "to=" ).Append( context.DestinationLanguage ).Append( '\n' );
+         for( int i = 0; i < texts.Length; i++ )
+         {
+            body.Append( Convert.ToBase64String( Encoding.UTF8.GetBytes( texts[ i ] ?? "" ) ) ).Append( '\n' );
+         }
+         var request = new XUnityWebRequest( "POST", _url, body.ToString() );
+         request.Headers[ "Content-Type" ] = "text/plain; charset=utf-8";
+         context.Complete( request );
+      }
+
+      public override void OnExtractTranslation( IHttpTranslationExtractionContext context )
+      {
+         var expected = context.UntranslatedTexts.Length;
+         var lines = ( context.Response.Data ?? "" ).Replace( "\r", "" ).Split( '\n' );
+         var result = new string[ expected ];
+         int n = 0;
+         for( int i = 0; i < lines.Length && n < expected; i++ )
+         {
+            if( lines[ i ].Length == 0 && i == lines.Length - 1 ) break;   // son boş satır
+            result[ n++ ] = Encoding.UTF8.GetString( Convert.FromBase64String( lines[ i ] ) );
+         }
+         if( n != expected )
+         {
+            context.Fail( "Glossa: " + expected + " çeviri beklenirken " + n + " geldi." );
+            return;
+         }
+         context.Complete( result );
+      }
+
+      private static int Clamp( int v, int lo, int hi ) => v < lo ? lo : ( v > hi ? hi : v );
+   }
+}

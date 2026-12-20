@@ -346,6 +346,11 @@ def self_check() -> int:
     log(f"Glossa {__version__}, veri klasörü: {APP_DIR}, örnek ayar: {(RES_DIR / 'ayarlar.ornek.toml').is_file()}")
     if not (RES_DIR / "ayarlar.ornek.toml").is_file():
         bad += 1
+    if getattr(sys, "frozen", False):
+        from .modes.unity_hook import plugin_source
+        src = plugin_source()
+        log(f"{'tamam ' if src else 'EKSİK '} toplu çeviri eklentisi: {src or 'yok'}")
+        bad += 0 if src else 1
     return 1 if bad else 0
 
 

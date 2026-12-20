@@ -15,3 +15,6 @@ araclar/
 indirilenler/
 hata_kaydi.txt
 bolgeler.json
+packaging/xunity/ref/
+packaging/xunity/bin/
+packaging/xunity/obj/

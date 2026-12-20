@@ -8,6 +8,11 @@ datas = [
     (str(ROOT / "README.md"), "."),
     (str(ROOT / "oyunceviri" / "gui" / "assets"), "oyunceviri/gui/assets"),
 ]
+plugin = ROOT / "packaging" / "xunity" / "bin" / "GlossaTranslate.dll"
+if plugin.is_file():                 # Unity oyun içi çevirisi için toplu gönderim eklentisi
+    datas.append((str(plugin), "xunity"))
+else:
+    print("[glossa] GlossaTranslate.dll yok; oyun içi çeviri tek tek istekle çalışır")
 binaries = []
 hidden = ["pynput.keyboard._win32", "pynput.mouse._win32", "pynput._util.win32"]
 hidden += collect_submodules("oyunceviri")

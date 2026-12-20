@@ -74,12 +74,20 @@ def xunity_settings(cfg: dict) -> dict[str, dict[str, str]]:
     if u.get("yedek_font"):
         behaviour["FallbackFontTextMeshPro"] = u["yedek_font"]
     return {
-        "Service": {"Endpoint": "CustomTranslate", "FallbackEndpoint": ""},
+        # Glossa eklentisi metinleri toplu yollar; yüklenemezse XUnity'nin hazır ucu tek tek sorar
+        "Service": {"Endpoint": "GlossaTranslate" if u.get("toplu", True) else "CustomTranslate",
+                    "FallbackEndpoint": "CustomTranslate"},
         "General": {"Language": c.get("hedef_dil", "tr"), "FromLanguage": c.get("kaynak_dil", "en")},
         "Custom": {
             "Url": f"http://127.0.0.1:{port}/translate",
             "EnableShortDelay": "True",
             "DisableSpamChecks": "True",
+        },
+        "Glossa": {
+            "Url": f"http://127.0.0.1:{port}/toplu",
+            "MaxTranslationsPerRequest": str(int(u.get("toplu_boyut", 40))),
+            "MaxConcurrency": "2",
+            "BatchDelay": "0.25",
         },
         "Behaviour": behaviour,
     }
@@ -161,8 +169,44 @@ def install(info: GameInfo, cfg: dict, log=print) -> Path:
     return game_dir
 
 
+PLUGIN_NAME = "GlossaTranslate.dll"
+
+
+def plugin_source() -> Path | None:
+    """Programla gelen toplu çeviri eklentisi (kurulum dosyasında var; kaynak koddan çalışırken olmayabilir)."""
+    from ..config import RES_DIR
+    for p in (RES_DIR / "xunity" / PLUGIN_NAME, RES_DIR / "packaging" / "xunity" / "bin" / PLUGIN_NAME):
+        if p.is_file():
+            return p
+    return None
+
+
+def deploy_plugin(game_dir: Path) -> Path | None:
+    """Eklentiyi XUnity'nin Translators klasörüne (CustomTranslate.dll'nin yanına) koyar."""
+    src = plugin_source()
+    if src is None:
+        return None
+    found = sorted((game_dir / "BepInEx").rglob("CustomTranslate.dll"))
+    if not found:
+        return None
+    dest = found[0].parent / PLUGIN_NAME
+    if not dest.exists() or dest.read_bytes() != src.read_bytes():
+        shutil.copy2(src, dest)
+    mpath = game_dir / MANIFEST
+    if mpath.exists():                      # kaldırırken silinsin
+        m = json.loads(mpath.read_text(encoding="utf-8"))
+        rel = dest.relative_to(game_dir).as_posix()
+        if rel not in m.get("dosyalar", []):
+            m.setdefault("dosyalar", []).append(rel)
+            _write_manifest(game_dir, m)
+    return dest
+
+
 def configure(game_dir: Path, cfg: dict) -> None:
-    update_ini(game_dir / "BepInEx" / "config" / "AutoTranslatorConfig.ini", xunity_settings(cfg))
+    settings = xunity_settings(cfg)
+    if deploy_plugin(game_dir) is None:     # eklenti yoksa tek tek soran hazır uca dön
+        settings["Service"]["Endpoint"] = "CustomTranslate"
+    update_ini(game_dir / "BepInEx" / "config" / "AutoTranslatorConfig.ini", settings)
 
 
 def _write_manifest(game_dir: Path, manifest: dict) -> None:

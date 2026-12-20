@@ -63,6 +63,15 @@ jobs:
         if: steps.ver.outputs.skip != 'true'
         run: python -m pytest -q tests
 
+      - name: Toplu çeviri eklentisi (XUnity)
+        if: steps.ver.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python packaging/xunity/get_xunity.py
+          dotnet build packaging/xunity/GlossaTranslate.csproj -c Release "-p:XUnityDir=${{ github.workspace }}\packaging\xunity\ref" -o packaging/xunity/bin
+          dir packaging\xunity\bin
+
       - name: Glossa.exe derle
         if: steps.ver.outputs.skip != 'true'
         run: |

@@ -2,6 +2,10 @@
 
 Yeni sürüm çıkarırken en üste `## 0.x.y` başlığıyla ekle; bu bölüm GitHub sürüm açıklaması ve programdaki "Yenilikler" penceresi olur.
 
+## 0.3.3
+- Unity oyun içi çevirisi artık metinleri tek tek değil, 40'a kadar toplu olarak gönderiyor: menüler ve diyaloglar çok daha hızlı çevrilir, çok daha az istek harcanır.
+- Daha önce kurulmuş oyunlar bir sonraki “Başlat”ta toplu gönderime kendiliğinden geçer.
+
 ## 0.3.2
 - Onaylanan paketler Mağaza'da gecikmeden görünür; Mağaza açıldığında liste kendiliğinden yenilenir.
 
