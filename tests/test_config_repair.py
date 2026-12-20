@@ -1,10 +1,12 @@
 """Elle bozulmuş ayarlar.toml dosyalarının otomatik onarımı."""
 
+from pathlib import Path
+
 import pytest
 
 from oyunceviri.config import ConfigError, load_config, repair_toml, set_config_value
 
-BASE = open(__file__.replace("tests/test_config_repair.py", "ayarlar.ornek.toml"), encoding="utf-8").read()
+BASE = (Path(__file__).resolve().parent.parent / "ayarlar.ornek.toml").read_text(encoding="utf-8")
 
 
 def _with(old: str, new: str) -> str:
