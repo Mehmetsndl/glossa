@@ -1,8 +1,8 @@
 """GitHub Releases üzerinden sürüm takibi ve kendini güncelleme.
 
-Yeni sürüm yayınlamak: oyunceviri/__init__.py içindeki __version__'ı artır, commit'le,
-`git tag v0.3.1 && git push --tags`. GitHub Actions Glossa-Setup-0.3.1.exe'yi derleyip
-sürüm olarak yayınlar; kurulu programlar bir sonraki açılışta haber verir.
+Yeni sürüm yayınlamak: oyunceviri/__init__.py içindeki __version__'ı artır ve main'e gönder.
+GitHub Actions Glossa-Setup-x.y.z.exe'yi derleyip sürüm olarak yayınlar; kurulu programlar
+bir sonraki açılışta haber verir.
 """
 
 from __future__ import annotations

@@ -141,15 +141,12 @@ Kullanılan açık kaynak projeler: [BepInEx](https://github.com/BepInEx/BepInEx
 ## Yeni sürüm yayınlamak (geliştirici)
 
 1. `oyunceviri/__init__.py` içindeki `__version__` değerini artır (ör. `0.3.1`).
-2. `CHANGELOG.md` dosyasının en üstüne `## 0.3.1` başlığıyla yenilikleri yaz. Bu metin programdaki "Yenilikler" penceresinde görünür.
-3. Commit'le, sonra etiketi gönder:
-   ```
-   git tag v0.3.1
-   git push origin main v0.3.1
-   ```
-4. GitHub Actions yaklaşık 10 dakikada Windows'ta `Glossa.exe`'yi ve `Glossa-Setup-0.3.1.exe`'yi derleyip sürüm olarak yayınlar. Kurulu programlar bir sonraki açılışta güncellemeyi bildirir.
+2. `CHANGELOG.md` dosyasının en üstüne `## 0.3.1` başlığıyla yenilikleri yaz. Bu metin GitHub sürüm sayfasında ve programdaki "Yenilikler" penceresinde görünür.
+3. Commit'le ve `main`'e gönder.
 
-Etiket ile `__version__` aynı değilse derleme bilerek durur. Yayınlamadan denemek için **Actions → Sürüm yayınla → Run workflow** çalıştır; kurulum dosyası iş bitince "Artifacts" bölümünden indirilir.
+GitHub Actions sürüm numarasının değiştiğini görür. Yaklaşık 10 dakikada Windows'ta `Glossa.exe`'yi ve `Glossa-Setup-0.3.1.exe`'yi derler, `v0.3.1` etiketiyle yayınlar. Kurulu programlar bir sonraki açılışta güncellemeyi bildirir. Aynı sürüm zaten yayınlanmışsa hiçbir şey yapmaz.
+
+Yayınlamadan denemek için **Actions → Sürüm yayınla → Run workflow** çalıştır; kurulum dosyası iş bitince "Artifacts" bölümünden indirilir.
 
 ## Geliştirici
 

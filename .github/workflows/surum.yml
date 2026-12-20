@@ -1,10 +1,13 @@
 name: Sürüm yayınla
 
-# v ile başlayan bir etiket gönderilince (git tag v0.3.1 && git push origin v0.3.1)
-# Windows'ta Glossa.exe ve kurulum dosyası derlenir, GitHub sürümü olarak yayınlanır.
+# oyunceviri/__init__.py içindeki __version__ değişip main'e gönderilince, o sürüm henüz
+# yayınlanmamışsa Windows'ta Glossa.exe ve kurulum dosyası derlenir, v<sürüm> etiketiyle yayınlanır.
+# v ile başlayan bir etiket göndermek de aynı işi yapar.
 # Elle çalıştırılırsa (Actions > Sürüm yayınla > Run workflow) sadece deneme derlemesi yapar.
 on:
   push:
+    branches: [main]
+    paths: ["oyunceviri/__init__.py"]
     tags: ["v*"]
   workflow_dispatch:
 
@@ -39,16 +42,31 @@ jobs:
             echo "::error::Etiket ($GITHUB_REF_NAME) ile oyunceviri/__init__.py sürümü ($V) aynı değil."
             exit 1
           fi
+          PUBLISH=false
+          if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
+            if gh release view "v$V" >/dev/null 2>&1; then
+              echo "v$V zaten yayınlanmış; yeniden derlenmeyecek."
+              if [[ "$GITHUB_REF_TYPE" != "tag" ]]; then echo "skip=true" >> "$GITHUB_OUTPUT"; fi
+            else
+              PUBLISH=true
+            fi
+          fi
+          echo "publish=$PUBLISH" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
 
       - name: Testler
+        if: steps.ver.outputs.skip != 'true'
         run: python -m pytest -q tests
 
       - name: Glossa.exe derle
+        if: steps.ver.outputs.skip != 'true'
         run: |
           python packaging/make_version_info.py
           pyinstaller packaging/glossa.spec --noconfirm --distpath dist --workpath build
 
       - name: Exe açılıyor mu
+        if: steps.ver.outputs.skip != 'true'
         shell: pwsh
         run: |
           $p = Start-Process dist\Glossa\Glossa.exe -ArgumentList "kontrol" -PassThru -Wait
@@ -58,6 +76,7 @@ jobs:
           Get-ChildItem dist\Glossa -Recurse | Measure-Object -Property Length -Sum | ForEach-Object { "Toplam: {0:N0} MB" -f ($_.Sum / 1MB) }
 
       - name: Kurulum dosyası
+        if: steps.ver.outputs.skip != 'true'
         shell: pwsh
         run: |
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
@@ -70,20 +89,22 @@ jobs:
           Get-Item $f | Select-Object Name, Length
 
       - name: Deneme derlemesini sakla
-        if: github.ref_type != 'tag'
+        if: steps.ver.outputs.publish != 'true' && steps.ver.outputs.skip != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: Glossa-Setup-${{ steps.ver.outputs.version }}
           path: dist/Glossa-Setup-*.exe
 
       - name: Sürüm notları
-        if: github.ref_type == 'tag'
+        if: steps.ver.outputs.publish == 'true'
         run: python packaging/release_notes.py ${{ steps.ver.outputs.version }}
 
       - name: GitHub sürümü yayınla
-        if: github.ref_type == 'tag'
+        if: steps.ver.outputs.publish == 'true'
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: v${{ steps.ver.outputs.version }}
+          target_commitish: ${{ github.sha }}
           name: Glossa ${{ steps.ver.outputs.version }}
           body_path: release_notes.md
           files: |
