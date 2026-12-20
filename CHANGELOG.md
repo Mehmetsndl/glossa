@@ -2,6 +2,9 @@
 
 Yeni sürüm çıkarırken en üste `## 0.x.y` başlığıyla ekle; bu bölüm GitHub sürüm açıklaması ve programdaki "Yenilikler" penceresi olur.
 
+## 0.3.2
+- Onaylanan paketler Mağaza'da gecikmeden görünür; Mağaza açıldığında liste kendiliğinden yenilenir.
+
 ## 0.3.1
 - Toplulukta yayınlamak için hesap ya da anahtar gerekmez: “Yayınla”ya bas, gitsin.
 - Yayınla penceresinde oyunun adı ve Steam kapağı kendiliğinden gelir; Steam dışı kurulu oyunlar da adından bulunur.

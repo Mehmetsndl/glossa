@@ -77,9 +77,20 @@ class Registry:
             raise RegistryError(f"Topluluk kütüphanesi hatası ({r.status_code}).")
         return r.content
 
+    def _fresh(self, path: str) -> bytes:
+        """GitHub API'den önbelleksiz okur (raw adresi 5 dakikaya kadar eski kalabilir); olmazsa raw'a döner."""
+        try:
+            r = self.s.get(f"{self.api}/repos/{self.repo}/contents/{path}", params={"ref": self.branch},
+                           headers={"Accept": "application/vnd.github.raw+json", "User-Agent": "Glossa"}, timeout=20)
+            if r.ok and r.content[:1] in (b"{", b"["):
+                return r.content
+        except requests.RequestException:
+            pass
+        return self._raw(path)
+
     def index(self) -> list[Listing]:
         try:
-            data = json.loads(self._raw("index.json"))
+            data = json.loads(self._fresh("index.json"))
         except ValueError as e:
             raise RegistryError("Topluluk listesi okunamadı.") from e
         items = [Listing.from_dict(p) for p in data.get("packs", []) if isinstance(p, dict) and p.get("id")]
@@ -120,12 +131,9 @@ class Registry:
     def submit_url(self) -> str:
         """Gönderim sunucusunun adresi kütüphanedeki ayar.json'da durur; program güncellemeden değişebilir."""
         try:
-            r = self.s.get(f"{self.raw}/{self.repo}/{self.branch}/ayar.json", timeout=15)
-            if r.ok:
-                return str(r.json().get("gonderim_adresi") or "").strip()
-        except (requests.RequestException, ValueError):
-            pass
-        return ""
+            return str(json.loads(self._fresh("ayar.json")).get("gonderim_adresi") or "").strip()
+        except (RegistryError, ValueError, AttributeError):
+            return ""
 
     def submit(self, pack: Pack, url: str = "", log=print) -> str:
         """Hesapsız gönderim. Çekme isteği adresini döndürür."""

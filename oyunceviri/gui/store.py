@@ -101,8 +101,10 @@ class StorePage(QWidget):
 
     def showEvent(self, e):
         super().showEvent(e)
-        if not self.loaded:
+        import time
+        if not self.loaded or time.monotonic() - getattr(self, "_loaded_at", 0) > 120:
             self.loaded = True
+            self._loaded_at = time.monotonic()
             self.reload()
         self.timer.start()
 

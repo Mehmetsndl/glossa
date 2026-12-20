@@ -11,6 +11,7 @@ class R:
     def __init__(self, status, data):
         self.status_code, self._d = status, data
         self.ok = status < 400
+        self.content = json.dumps(data).encode()
 
     def json(self):
         return self._d
@@ -20,7 +21,9 @@ class S:
     def __init__(self, cfg=None, reply=(200, {"adres": "https://github.com/x/pull/3"})):
         self.cfg, self.reply, self.sent = cfg, reply, None
 
-    def get(self, url, timeout=None):
+    def get(self, url, timeout=None, **kw):
+        if "/contents/" in url:          # API okuması: test sunucusu yok, raw'a düşer
+            return R(404, {})
         assert url.endswith("/sahip/kutuphane/main/ayar.json")
         return R(200, self.cfg) if self.cfg is not None else R(404, {})
 
