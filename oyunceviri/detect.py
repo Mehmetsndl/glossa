@@ -58,7 +58,7 @@ class GameInfo:
     root: Path
     name: str
     exe: Path | None = None
-    engine: str = "bilinmiyor"           # unity | unreal | renpy | rpgmaker | godot | bilinmiyor
+    engine: str = "bilinmiyor"           # unity | unreal | renpy | rpgmaker | godot | bethesda | bilinmiyor
     game_data: Path | None = None        # Ren'Py "game" klasörü / RPG Maker "data" klasörü
     unity_backend: str | None = None     # mono | il2cpp
     unity_data: Path | None = None
@@ -95,22 +95,23 @@ class GameInfo:
             modes["hook"] = "bu oyun motorunda yok (Unity, Unreal ve Ren'Py oyunlarında çalışır)"
         elif self.engine == "unity" and self.has_melonloader:
             modes["hook"] = "oyunda MelonLoader kurulu, BepInEx ile çakışır"
-        if not (self.unreal_paks or self.text_files):
+        if not (self.unreal_paks or self.text_files or self.engine == "bethesda"):
             modes["dosya"] = "çevrilebilir dil dosyası bulunamadı"
-        elif self.pak_signed and not self.text_files:
-            modes["dosya"] = ("oyunun dosyaları imzalı: oyun değiştirilmiş dosyayı yüklemez. Glossa yazıları "
-                              "oyuna dokunmadan okuyup ekran çevirisinde kullanır")
+        elif self.pak_signed and self.anticheat and not self.text_files:
+            modes["dosya"] = ("oyunun dosyaları imzalı ve anti-cheat korumalı: oyun değiştirilmiş dosyayı yüklemez. "
+                              "Glossa yazıları oyuna dokunmadan okuyup ekran çevirisinde kullanır")
         return modes
 
     @property
     def readable(self) -> bool:
         """Yazılar oyun dosyalarından (oyuna dokunmadan) okunabilir mi? Ekran çevirisi bunları kullanır."""
-        return bool(self.unreal_paks or self.text_files)
+        return bool(self.unreal_paks or self.text_files or self.engine == "bethesda")
 
     def recommended_mode(self) -> str:
         modes = self.available_modes()
         # Unreal'da dosya yaması daha güvenli ve eksiksiz; canlı çeviri onu tamamlar
-        order = ("dosya", "hook", "ocr") if self.engine in ("unreal", "rpgmaker") else ("hook", "dosya", "ocr")
+        order = (("dosya", "hook", "ocr") if self.engine in ("unreal", "rpgmaker", "bethesda", "source")
+                 else ("hook", "dosya", "ocr"))
         for m in order:
             if not modes[m]:
                 return m
@@ -141,7 +142,8 @@ class GameInfo:
 
 
 ENGINE_NAMES = {"unity": "Unity", "unreal": "Unreal Engine", "renpy": "Ren'Py", "rpgmaker": "RPG Maker",
-                "godot": "Godot", "bilinmiyor": "Bilinmiyor"}
+                "source": "Source",
+                "godot": "Godot", "bethesda": "Creation Engine (Bethesda)", "bilinmiyor": "Bilinmiyor"}
 
 RPGM_FILES = re.compile(r"^(Map\d{3}|CommonEvents|Troops|Items|Weapons|Armors|Skills|States|Actors|Classes|Enemies|"
                         r"System)\.json$", re.I)
@@ -282,7 +284,17 @@ def detect(root: Path | str) -> GameInfo:
 
 
 def _detect_other_engines(root: Path, info: GameInfo) -> None:
-    """Ren'Py, RPG Maker MV/MZ ve Godot oyunlarını tanır."""
+    """Ren'Py, RPG Maker MV/MZ, Bethesda (Creation Engine) ve Godot oyunlarını tanır."""
+    from .modes.bethesda import EXES
+    if (root / "Data").is_dir() and any((root / e).exists() for e in EXES) or (
+            (root / "Data").is_dir() and any(p.name.lower() in EXES for p in root.glob("*.exe"))):
+        info.engine, info.game_data = "bethesda", root / "Data"
+        return
+    res = [p for p in root.glob("*/resource/*_english.txt") if not p.name.lower().startswith("closecaption")]
+    if res and ((root / "bin").is_dir() or any(root.glob("*/bin")) or (root / "hl2.exe").exists()):
+        info.engine = "source"
+        info.text_files = sorted(set(info.text_files) | set(res))
+        return
     for base in (root, *[d for d in root.iterdir() if d.is_dir()][:20]):
         if (base / "renpy").is_dir() and (base / "game").is_dir():
             info.engine, info.game_data = "renpy", base / "game"

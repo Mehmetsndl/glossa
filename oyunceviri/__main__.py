@@ -330,7 +330,7 @@ def uninstall_all(info: GameInfo) -> None:
 def self_check() -> int:
     """Kurulum derlemesinde gereken her modülün pakete girdiğini doğrular."""
     import importlib
-    need = ["PySide6.QtWidgets", "requests", "numpy", "PIL.Image", "mss", "pynput.keyboard",
+    need = ["PySide6.QtWidgets", "requests", "numpy", "PIL.Image", "mss", "pynput.keyboard", "lz4.frame", "lz4.block",
             "oyunceviri.gui.app", "oyunceviri.modes.ocr.engines"]
     if sys.platform == "win32":
         need += ["winrt.windows.media.ocr", "winrt.windows.graphics.imaging", "winrt.windows.storage.streams",

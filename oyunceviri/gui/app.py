@@ -373,7 +373,17 @@ class GamesPage(QWidget):
         al.addLayout(av, 1)
         self.act_btn = button("Türkçeleştir", "bigPrimary", self.do_recommended)
         self.act_btn.setMinimumWidth(200)
-        al.addWidget(self.act_btn, 0, Qt.AlignVCenter)
+        bv = QVBoxLayout()
+        bv.setSpacing(8)
+        bv.addStretch(1)
+        bv.addWidget(self.act_btn)
+        self.act_launch = button("Oyunu başlat", None, self.launch_game,
+                                 "İmzalı dosyalı oyunlar Türkçe paketi ancak bu şekilde başlatılınca yükler "
+                                 "(-fileopenlog). Steam oyunlarında Steam üzerinden açılır.")
+        self.act_launch.hide()
+        bv.addWidget(self.act_launch)
+        bv.addStretch(1)
+        al.addLayout(bv)
         lay.addWidget(self.action)
 
         self.more_btn = button("Diğer yöntemler  ▾", "link", self._toggle_more)
@@ -397,7 +407,7 @@ class GamesPage(QWidget):
 
         self.patch = MethodCard("2", "Dosya yaması",
                                 "Oyunun İngilizce dil dosyaları toplu çevrilir. Çeviriyi oynamadan önce "
-                                "Excel'de düzeltebilirsin. Unreal, RPG Maker ve dil dosyası açık oyunlar.")
+                                "Excel'de düzeltebilirsin. Unreal, RPG Maker, Bethesda, Source ve dil dosyası açık oyunlar.")
         self.btn_patch = button("Çevir ve uygula", "primary", self.run_patch)
         self.btn_table = button("Tabloyu aç", None, self.open_table)
         self.btn_restore = button("Geri al", "danger", self.restore_patch)
@@ -494,6 +504,9 @@ class GamesPage(QWidget):
             desc = eng_txt + {
                 "unreal": "Oyunun dil dosyaları toplu çevrilir; sonra her açılışta Türkçe gelir.",
                 "rpgmaker": "Bütün diyaloglar, seçenekler, eşyalar ve menüler toplu çevrilir.",
+                "bethesda": "Diyaloglar, görevler, kitaplar, eşyalar ve menüler toplu çevrilir. Türkçe dosyalar "
+                            "Data\\Strings klasörüne ayrıca konur; oyunun kendi arşivlerine dokunulmaz.",
+                "source": "Oyunun menü ve arayüz yazıları toplu çevrilir.",
             }.get(info.engine, "Oyunun dil dosyaları toplu çevrilir; sonra her açılışta Türkçe gelir.")
             if info.anticheat:
                 desc += " Oyun kapalıyken yapılır."
@@ -517,6 +530,9 @@ class GamesPage(QWidget):
             btn = "Ekran çevirisini aç"
         if self.online.isChecked():
             desc += " Çevrimiçi oyun: oyunun içine eklenti kurulmaz."
+        self.act_launch.setVisible(rec == "dosya" and file_patch.needs_launch_flag(info, profile_dir(info.name)))
+        if self.act_launch.isVisible():
+            desc += " Bu oyunun dosyaları imzalı: Türkçe gelmezse oyunu “Oyunu başlat” ile aç."
         self.act_eyebrow.setText("GLOSSA BU OYUN İÇİN BUNU SEÇTİ")
         self.act_title.setText(title)
         self.act_desc.setText(desc)
@@ -533,6 +549,13 @@ class GamesPage(QWidget):
             self.act_status.show()
         else:
             self.act_status.hide()
+
+    def launch_game(self) -> None:
+        from ..procs import launch_game
+        try:
+            launch_game(self.info, ["-fileopenlog"], self.main.log)
+        except Exception as e:  # noqa: BLE001
+            self.main.error("Oyun başlatılamadı", str(e))
 
     def do_recommended(self) -> None:
         rec = self._rec()

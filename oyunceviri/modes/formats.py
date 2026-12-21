@@ -371,7 +371,13 @@ def format_for(path: str | Path) -> Format | None:
     from .rpgmaker import RpgMakerFormat, is_rpgmaker_path
     if is_rpgmaker_path(str(path)):
         return RpgMakerFormat(str(path))
+    from .source_engine import SourceResourceFormat, is_source_path
+    if is_source_path(str(path)):
+        return SourceResourceFormat()
     ext = Path(path).suffix.lower()
+    if ext in (".strings", ".dlstrings", ".ilstrings"):
+        from .bethesda import StringsFormat
+        return StringsFormat(str(path))
     return {
         ".locres": LocresFormat(),
         ".json": JsonFormat(),

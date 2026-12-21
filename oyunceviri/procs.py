@@ -128,3 +128,23 @@ def running_in(folder: Path) -> list[str]:
         finally:
             kernel32.CloseHandle(h)
     return sorted(set(names))
+
+
+def launch_game(info, args: list[str], log=print) -> str:
+    """Oyunu verilen parametrelerle başlatır. Steam oyunlarında Steam üzerinden (oynama süresi ve
+    başarımlar çalışsın diye), diğerlerinde exe'yi doğrudan açar. Kullanılan yolu döndürür."""
+    import os
+    import subprocess
+    from .community.steam import _steam_manifest_appid
+    appid = _steam_manifest_appid(info.root)
+    if appid and sys.platform == "win32":
+        url = f"steam://run/{appid}//{' '.join(args)}/"
+        os.startfile(url)                    # Steam ilk seferde parametre için onay sorabilir
+        log(f"Steam üzerinden başlatıldı: {' '.join(args)}")
+        return url
+    exe = info.exe
+    if exe is None:
+        raise RuntimeError("Oyunun exe dosyası bulunamadı.")
+    subprocess.Popen([str(exe), *args], cwd=str(exe.parent))
+    log(f"Başlatıldı: {exe.name} {' '.join(args)}")
+    return str(exe)

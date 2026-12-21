@@ -7,9 +7,11 @@ Program oyunu inceler, motorunu tanır ve **o oyunda en iyi çalışan yöntemi 
 | Oyun motoru | Glossa ne yapar |
 |---|---|
 | **Unity** | Yazılar oyunun içinde, ekrana gelmeden Türkçeleşir (BepInEx + XUnity.AutoTranslator). Menüler dahil her şey. |
-| **Unreal Engine** | Oyunun dil dosyaları (.locres) bir kez toplu çevrilir. İstersen oyun içi çeviri (UE4SS, deneysel) dosyada olmayan menü yazılarını tamamlar. |
+| **Unreal Engine 4 ve 5** | Oyunun dil dosyaları (.locres) bir kez toplu çevrilir; Unreal 5 oyunları için gereken IoStore paketi de üretilir. Dosyaları imzalı ama anti-cheat'siz oyunlarda imza dosyası eklenir. İstersen oyun içi çeviri (UE4SS, deneysel) dosyada olmayan menü yazılarını tamamlar. |
 | **RPG Maker MV/MZ** | Bütün diyaloglar, seçenekler, eşyalar, yetenekler ve menüler toplu çevrilir. |
 | **Ren'Py** (görsel romanlar) | Diyaloglar, seçenekler ve menüler oyunun içinde Türkçeleşir. |
+| **Bethesda** (Skyrim, Fallout 4, Starfield) | Diyaloglar, görevler, kitaplar, eşyalar ve menüler toplu çevrilir; Türkçe dosyalar `Data\Strings` içine ayrıca konur. |
+| **Source** (Valve ve Source oyunları) | Menü ve arayüz yazıları toplu çevrilir. |
 | **Diğer her oyun** | Ekran çevirisi: ekrandaki yazı okunur, Türkçesi aynı yere yazılır. Oyuna dokunmaz. |
 
 ### Anti-cheat olan oyunlar

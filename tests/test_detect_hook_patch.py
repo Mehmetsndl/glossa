@@ -299,3 +299,24 @@ def test_signed_paks_switch_to_prepared_screen_translation(tmp_path):
     m = info.available_modes()
     assert "imzalı" in m["dosya"] and m["hook"] and not m["ocr"]
     assert info.recommended_mode() == "ocr"
+
+
+def test_signed_without_anticheat_allows_patch_and_copies_sig(tmp_path):
+    from oyunceviri.detect import detect
+    from oyunceviri.modes import file_patch
+    root = tmp_path / "Story"
+    paks = root / "Story" / "Content" / "Paks"
+    paks.mkdir(parents=True)
+    (paks / "pakchunk0-Windows.pak").write_bytes(b"x")
+    (paks / "pakchunk0-Windows.utoc").write_bytes(b"x")
+    (paks / "pakchunk0-Windows.sig").write_bytes(b"SIG")
+    info = detect(root)
+    assert info.pak_signed and not info.anticheat and info.unreal_iostore
+    assert info.available_modes()["dosya"] == "" and info.recommended_mode() == "dosya"
+    mods = paks / "~mods"
+    mods.mkdir()
+    made = [mods / "zzz_OyunCeviri_TR_P.pak", mods / "zzz_OyunCeviri_TR_P.utoc", mods / "zzz_OyunCeviri_TR_P.ucas"]
+    for m in made:
+        m.write_bytes(b"m")
+    sigs = file_patch._copy_signatures(info, made, lambda *_: None)
+    assert sigs == [mods / "zzz_OyunCeviri_TR_P.sig"] and sigs[0].read_bytes() == b"SIG"

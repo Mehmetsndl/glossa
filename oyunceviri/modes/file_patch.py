@@ -138,6 +138,35 @@ def _loose_sources(info: GameInfo, profile: Path, work: Path, log) -> list[dict]
     return sources
 
 
+def _bethesda_sources(info: GameInfo, profile: Path, work: Path, log) -> list[dict]:
+    """Skyrim/Fallout 4/Starfield dize tabloları. Arşivdekiler Data\\Strings'e yeni gevşek dosya olarak yazılır."""
+    from .bethesda import find_strings
+    sources = []
+    backup_root = profile / "yedek"
+    state = _state(profile)
+    ours = {info.root / rel for rel in (state.get("uygulanan") or {}).get("olusturulan", [])}
+    # kendi yazdığımız Türkçe dosyalar kaynak sayılmaz; asılları arşivde
+    for name, (where, obj) in sorted(find_strings(info.game_data, log, skip=ours).items()):
+        target = info.game_data / "Strings" / (obj.name if where == "gevsek" else obj[1].path.rsplit("/", 1)[-1])
+        rel = target.relative_to(info.root).as_posix()
+        if where == "gevsek":
+            b = backup_root / rel
+            data = b.read_bytes() if b.exists() else obj.read_bytes()
+            kind = "acik"
+        else:
+            arc, af = obj
+            data = arc.read(af)
+            kind = "yeni"
+        local = work / "orijinal" / "bgs" / rel
+        local.parent.mkdir(parents=True, exist_ok=True)
+        local.write_bytes(data)
+        sources.append({"sanal": "bgs/" + rel, "tur": kind, "gercek": str(target), "goreli": rel})
+        log(f"  {rel}" + ("" if where == "gevsek" else f"  (arşivden: {obj[0].path.name})"))
+    if not sources:
+        log("  Bethesda dize tablosu bulunamadı.")
+    return sources
+
+
 def extract(info: GameInfo, cfg: dict, profile: Path, log=print, read_only: bool = False) -> int:
     """Dil dosyalarını okuyup çeviri tablosunu hazırlar. Oyun dosyalarına yazmaz.
     read_only=True: anti-cheat olsa da çalışır (sadece okur; ekran çevirisi bu tabloyu kullanır)."""
@@ -153,6 +182,8 @@ def extract(info: GameInfo, cfg: dict, profile: Path, log=print, read_only: bool
         except RepakError as e:
             log(f"  ! Unreal pak okunamadı: {e}")
     sources += _loose_sources(info, profile, work, log)
+    if info.engine == "bethesda" and info.game_data:
+        sources += _bethesda_sources(info, profile, work, log)
     if not sources:
         raise PatchError("Çevrilebilir dil dosyası bulunamadı.")
 
@@ -239,6 +270,7 @@ def apply(info: GameInfo, cfg: dict, profile: Path, log=print) -> None:
             by_file.setdefault(r["dosya"], {})[r["anahtar"]] = r["ceviri"]
 
     applied = state.get("uygulanan", {"paklar": [], "dosyalar": []})
+    applied.setdefault("olusturulan", [])
     pak_groups: dict[tuple[str, str], list[dict]] = {}
     for s in sources:
         if s["tur"] == "pak":
@@ -247,6 +279,18 @@ def apply(info: GameInfo, cfg: dict, profile: Path, log=print) -> None:
     # --- açık dosyalar
     backup_root = profile / "yedek"
     for s in sources:
+        if s["tur"] == "yeni":           # arşivden okunan: yeni gevşek dosya olarak yaz
+            tr = by_file.get(s["sanal"], {})
+            if not tr:
+                continue
+            orig = (work / "orijinal" / s["sanal"]).read_bytes()
+            real = Path(s["gercek"])
+            real.parent.mkdir(parents=True, exist_ok=True)
+            real.write_bytes(format_for(s["sanal"]).apply(orig, tr))
+            if s["goreli"] not in applied["olusturulan"]:
+                applied["olusturulan"].append(s["goreli"])
+            log(f"  yazıldı: {s['goreli']} ({len(tr)} satır)")
+            continue
         if s["tur"] != "acik":
             continue
         tr = by_file.get(s["sanal"], {})
@@ -283,11 +327,31 @@ def apply(info: GameInfo, cfg: dict, profile: Path, log=print) -> None:
                 count += len(tr)
             suffix = "" if len(pak_groups) == 1 else f"_{n}"
             out_pak = paks_dir / "~mods" / f"{MOD_PAK_PREFIX}{suffix}_P.pak"
-            rp.pack(stage, out_pak, version, prefix)
-            rel = str(out_pak.relative_to(info.root))
-            if rel not in applied["paklar"]:
-                applied["paklar"].append(rel)
-            log(f"  mod pak oluşturuldu: {rel} ({count} satır, {version})")
+            made = [out_pak]
+            ue = _iostore_version(info, cfg, log) if info.unreal_iostore else ""
+            if ue:
+                # UE5: oyun yanında .utoc/.ucas olmayan mod pak'ını yüklemez; retoc ile üçlü üret
+                legacy = work / f"legacy_{n}_P.pak"
+                rp.pack(stage, legacy, version, prefix)
+                try:
+                    from .retoc import find_retoc, to_zen
+                    made = to_zen(find_retoc(log), legacy, out_pak.with_suffix(".utoc"), ue,
+                                  cfg["yama"].get("aes_anahtari", ""), log)
+                    log(f"  IoStore mod paketi üretildi ({ue}): .pak + .utoc + .ucas")
+                except Exception as e:  # noqa: BLE001 - retoc yoksa düz pak yine de denenir
+                    log(f"  ! IoStore paketi üretilemedi ({e}); düz .pak kullanılıyor.")
+                    out_pak.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(legacy, out_pak)
+                    made = [out_pak]
+            else:
+                rp.pack(stage, out_pak, version, prefix)
+            if info.pak_signed and not info.anticheat:
+                made += _copy_signatures(info, made, log)
+            for m in made:
+                rel = str(m.relative_to(info.root))
+                if rel not in applied["paklar"]:
+                    applied["paklar"].append(rel)
+            log(f"  mod pak oluşturuldu: {out_pak.relative_to(info.root)} ({count} satır, {version})")
     state["uygulanan"] = applied
     state["uygulama"] = time.strftime("%Y-%m-%d %H:%M")
     _save_state(profile, state)
@@ -295,6 +359,46 @@ def apply(info: GameInfo, cfg: dict, profile: Path, log=print) -> None:
     if pak_groups:
         log("Türkçe harfler (ğ, ş, ı, İ) kutucuk görünürse ayarlar.toml'da [yama] turkce_harf_yoksa = \"donustur\"\n"
             "yapıp çeviri tablosunu tekrar uygula.")
+
+
+def _copy_signatures(info: GameInfo, made: list[Path], log) -> list[Path]:
+    """İmzalı (anti-cheat'siz) oyunlarda mod paketinin yanına oyunun kendi .sig dosyasını kopyalar;
+    birçok oyun bu durumda paketi yükler. Yüklemezse oyun -fileopenlog ile başlatılır (arayüzdeki düğme)."""
+    sigs = sorted(p for p in _paks_dir(info).glob("*.sig") if not p.name.startswith(MOD_PAK_PREFIX))
+    if not sigs:
+        return []
+    out = []
+    for m in made:
+        if m.suffix.lower() in (".pak", ".utoc"):
+            target = m.with_suffix(".sig")
+            if target not in out:
+                shutil.copy2(sigs[0], target)
+                out.append(target)
+    if out:
+        log("  imza dosyası kopyalandı (imzalı oyun). Türkçe gelmezse Glossa'daki “Oyunu başlat” düğmesini kullan.")
+    return out
+
+
+def needs_launch_flag(info: GameInfo, profile: Path) -> bool:
+    """Yama uygulanmış, imzalı ve anti-cheat'siz bir Unreal oyunu: -fileopenlog ile başlatmak gerekebilir."""
+    return info.engine == "unreal" and info.pak_signed and not info.anticheat and is_applied(profile)
+
+
+def _iostore_version(info: GameInfo, cfg: dict, log) -> str:
+    """UE5 IoStore oyununun motor sürümü ("UE5_4"). Ayarda elle verilebilir: [yama] ue_surum = "UE5_3"."""
+    forced = str(cfg.get("yama", {}).get("ue_surum", "")).strip()
+    if forced:
+        return forced
+    from .retoc import engine_version
+    exes = [info.exe] if info.exe else []
+    exes += [p for p in info.root.rglob("*-Shipping.exe")][:3]
+    for exe in exes:
+        v = engine_version(exe)
+        if v:
+            log(f"  motor sürümü: {v.replace('_', '.').replace('UE', 'Unreal ')}")
+            return v if v.startswith("UE5") else ""
+    log("  ! Motor sürümü bulunamadı; düz .pak denenecek (ayarlar.toml: [yama] ue_surum = \"UE5_3\" gibi elle verilebilir).")
+    return ""
 
 
 def _paks_dir(info: GameInfo) -> Path:
@@ -312,7 +416,7 @@ def _paks_dir(info: GameInfo) -> Path:
 
 def is_applied(profile: Path) -> bool:
     applied = _state(profile).get("uygulanan") or {}
-    return bool(applied.get("paklar") or applied.get("dosyalar"))
+    return bool(applied.get("paklar") or applied.get("dosyalar") or applied.get("olusturulan"))
 
 
 def restore(info: GameInfo, profile: Path, log=print) -> None:
@@ -340,6 +444,12 @@ def restore(info: GameInfo, profile: Path, log=print) -> None:
             shutil.copy2(b, info.root / rel)
             n += 1
             log(f"  geri yüklendi: {rel}")
+    for rel in applied.get("olusturulan", []):
+        p = info.root / rel
+        if p.exists():
+            p.unlink()
+            n += 1
+            log(f"  silindi: {rel}")
     state["uygulanan"] = {"paklar": [], "dosyalar": []}
     _save_state(profile, state)
     log(f"Yama kaldırıldı ({n} dosya)." if n else "Kaldırılacak yama bulunamadı.")

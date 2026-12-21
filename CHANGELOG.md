@@ -2,6 +2,12 @@
 
 Yeni sürüm çıkarırken en üste `## 0.x.y` başlığıyla ekle; bu bölüm GitHub sürüm açıklaması ve programdaki "Yenilikler" penceresi olur.
 
+## 0.5.0
+- **Unreal Engine 5:** Türkçe yama artık UE5 oyunlarının beklediği biçimde (.pak + .utoc + .ucas) üretilir; motor sürümü oyunun exe'sinden okunur. “Uygulandı ama oyun İngilizce” sorununun en sık sebebi buydu.
+- **İmzalı ama anti-cheat'siz Unreal oyunları:** Yamanın yanına imza dosyası konur; gerekirse “Oyunu başlat” düğmesi oyunu Türkçe paketi yükleyecek şekilde açar (Steam oyunlarında Steam üzerinden).
+- **Bethesda desteği (Skyrim, Skyrim SE/AE/VR, Fallout 4, Starfield):** Diyaloglar, görevler, kitaplar, eşyalar ve menüler oyunun arşivlerinden okunup toplu çevrilir; Türkçe dosyalar Data\Strings içine ayrıca konur, arşivlere dokunulmaz.
+- **Source motoru desteği:** resource klasöründeki menü ve arayüz yazıları çevrilir; dosyanın orijinal kodlaması korunur.
+
 ## 0.4.1
 - İmzalı dosyalı Unreal oyunları (çoğu Easy Anti-Cheat'li oyun) tanınıyor: bu oyunlar değiştirilmiş dosyayı yüklemediği için dosya yaması önerilmiyor.
 - Bu oyunlarda “Türkçeleştir” oyunun bütün yazılarını oyuna dokunmadan okuyup önceden çeviriyor, ardından ekran çevirisini açıyor; menüler bu tablodan anında ve birebir Türkçeleşir. Toplulukta o oyunun paketi kuruluysa çeviri bedava ve anında biter.
