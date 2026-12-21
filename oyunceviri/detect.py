@@ -66,6 +66,7 @@ class GameInfo:
     anticheat: list[str] = field(default_factory=list)
     anticheat_files: list[Path] = field(default_factory=list)
     unreal_paks: list[Path] = field(default_factory=list)
+    pak_signed: bool = False             # .sig dosyaları: oyun sadece imzalı pak'ları yükler
     unreal_iostore: bool = False
     text_files: list[Path] = field(default_factory=list)
     has_bepinex: bool = False
@@ -96,7 +97,15 @@ class GameInfo:
             modes["hook"] = "oyunda MelonLoader kurulu, BepInEx ile çakışır"
         if not (self.unreal_paks or self.text_files):
             modes["dosya"] = "çevrilebilir dil dosyası bulunamadı"
+        elif self.pak_signed and not self.text_files:
+            modes["dosya"] = ("oyunun dosyaları imzalı: oyun değiştirilmiş dosyayı yüklemez. Glossa yazıları "
+                              "oyuna dokunmadan okuyup ekran çevirisinde kullanır")
         return modes
+
+    @property
+    def readable(self) -> bool:
+        """Yazılar oyun dosyalarından (oyuna dokunmadan) okunabilir mi? Ekran çevirisi bunları kullanır."""
+        return bool(self.unreal_paks or self.text_files)
 
     def recommended_mode(self) -> str:
         modes = self.available_modes()
@@ -207,6 +216,8 @@ def detect(root: Path | str) -> GameInfo:
                     info.unreal_paks.append(p / f)
                 elif fl.endswith(".utoc"):
                     info.unreal_iostore = True
+                elif fl.endswith(".sig") and not fl.startswith("zzz_oyunceviri"):
+                    info.pak_signed = True
             # ~mods klasöründeki kendi pak'ımızı da gör
             mods = p / "~mods"
             if mods.is_dir():

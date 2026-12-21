@@ -2,6 +2,10 @@
 
 Yeni sürüm çıkarırken en üste `## 0.x.y` başlığıyla ekle; bu bölüm GitHub sürüm açıklaması ve programdaki "Yenilikler" penceresi olur.
 
+## 0.4.1
+- İmzalı dosyalı Unreal oyunları (çoğu Easy Anti-Cheat'li oyun) tanınıyor: bu oyunlar değiştirilmiş dosyayı yüklemediği için dosya yaması önerilmiyor.
+- Bu oyunlarda “Türkçeleştir” oyunun bütün yazılarını oyuna dokunmadan okuyup önceden çeviriyor, ardından ekran çevirisini açıyor; menüler bu tablodan anında ve birebir Türkçeleşir. Toplulukta o oyunun paketi kuruluysa çeviri bedava ve anında biter.
+
 ## 0.4.0
 - **Tek düğme:** Oyun sayfasında artık büyük bir “Türkçeleştir” düğmesi var. Glossa oyunun motorunu tanıyıp en iyi yöntemi kendisi seçer; diğer yöntemler “Diğer yöntemler” altında.
 - **Unreal oyunlarında oyun içi çeviri (deneysel):** UE4SS ile arayüz yazıları oyunun içinde Türkçeleşir; dosya yamasının kaçırdığı menüleri tamamlar.

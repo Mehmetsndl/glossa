@@ -405,6 +405,7 @@ class GamesPage(QWidget):
                                "Çeviri güvenle durur; tekrar başlatınca kaldığı yerden devam eder.")
         self.btn_stop.hide()
         self._job = None
+        self._prepared = False
         self.patch.add_main(self.btn_patch)
         for b in (self.btn_stop, self.btn_table, self.btn_restore):
             self.patch.buttons.addWidget(b)
@@ -500,6 +501,15 @@ class GamesPage(QWidget):
             btn = "Yeniden çevir" if applied else "Türkçeleştir"
             if self._job is not None:
                 btn = "Durdur"
+        elif info.readable:
+            title = "Menüler birebir Türkçeleşir"
+            why = ("Oyunun dosyaları imzalı; oyun değiştirilmiş dosyayı yüklemez. " if info.pak_signed else
+                   "Oyunun içine dokunulamıyor. " if (info.anticheat or self.online.isChecked()) else "")
+            desc = (eng_txt + why + "Glossa oyunun bütün yazılarını oyuna dokunmadan okuyup önceden çevirir; "
+                    "ekran çevirisi menüleri ve yazıları bu tablodan anında ve birebir Türkçeleştirir.")
+            btn = "Ekran çevirisini aç" if self._prepared else "Türkçeleştir"
+            if self._job is not None:
+                btn = "Durdur"
         else:
             title = "Ekrandaki yazılar Türkçeleşir"
             desc = (eng_txt + "Bu oyunun içinden çeviri yapılamıyor. Glossa ekrandaki yazıyı okuyup Türkçesini "
@@ -512,7 +522,9 @@ class GamesPage(QWidget):
         self.act_desc.setText(desc)
         self.act_btn.setText(btn)
         busy = (rec == "hook" and not self.btn_hook.isEnabled()) or (
-            rec == "dosya" and not self.btn_patch.isEnabled() and self._job is None)
+            rec in ("dosya", "ocr") and self._job is None and not (
+                self.btn_patch.isEnabled() if rec == "dosya" else self.btn_prep.isEnabled() or self._prepared
+                or not info.readable))
         self.act_btn.setEnabled(not busy)
         card = self._rec_card()
         if card.status.isVisible():
@@ -531,6 +543,10 @@ class GamesPage(QWidget):
                 self.stop_translation()
             else:
                 self.run_patch()
+        elif self._job is not None:
+            self.stop_translation()
+        elif self.info.readable and not self._prepared:
+            self.prepare_known(open_after=True)
         else:
             self.open_ocr()
         self._update_action()
@@ -653,6 +669,7 @@ class GamesPage(QWidget):
         self.online.blockSignals(False)
         for c in (self.hook, self.patch, self.ocr, self.share):
             c.setEnabled(True)
+        self._check_prepared()
         self._apply_modes()
         if info.anticheat and not self.modes()["dosya"] and self.patch.status.property("persist") is not True:
             self.patch.set_status("Yama oyun kapalıyken uygulanır. Oyun açılmazsa ya da dosya doğrulaması "
@@ -859,8 +876,23 @@ class GamesPage(QWidget):
         self._apply_modes()
 
     # ---------------------------------------------------------------- 3. OCR
-    def prepare_known(self) -> None:
+    def _check_prepared(self) -> None:
+        """Oyun dosyalarından hazırlanmış çeviri var mı (ekran çevirisi bunu kullanır)?"""
+        from ..modes import file_patch
+        self._prepared = False
+        if self.info is None or not self.info.readable:
+            return
+        f = profile_dir(self.info.name) / file_patch.TABLE_NAME
+        if f.exists():
+            try:
+                rows = file_patch.read_table(f)
+                self._prepared = bool(rows) and sum(1 for r in rows if r.get("ceviri")) >= len(rows) * 0.9
+            except Exception:  # noqa: BLE001
+                pass
+
+    def prepare_known(self, open_after: bool = False) -> None:
         """Dil dosyalarını sadece okuyarak çevirir; ekran çevirisi bu çevirileri kullanır."""
+        self._open_after = open_after
         from ..modes import file_patch
         info, cfg = self.info, self.main.cfg
         if not (info.unreal_paks or info.text_files):
@@ -928,7 +960,11 @@ class GamesPage(QWidget):
             ctl = self.main.screen_page.ctl
             if ctl.profile_name == name:
                 ctl.set_profile(name, prof)     # çalışıyorsa yeni çevirilerle yeniden başlar
+            self._prepared = True
             self._apply_modes()
+            if getattr(self, "_open_after", False):
+                self._open_after = False
+                self.open_ocr()
 
         t.done.connect(finished)
         t.failed.connect(lambda e: (self.ocr.progress.hide(),

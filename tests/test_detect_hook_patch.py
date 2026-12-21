@@ -281,3 +281,21 @@ def test_anticheat_allows_file_patch_but_not_hook(tmp_path):
     m = info.available_modes()
     assert m["dosya"] == "" and m["hook"] and "ban" not in m["hook"]
     assert info.recommended_mode() == "dosya"
+
+
+def test_signed_paks_switch_to_prepared_screen_translation(tmp_path):
+    from oyunceviri.detect import detect
+    root = tmp_path / "Shooter"
+    paks = root / "Shooter" / "Content" / "Paks"
+    paks.mkdir(parents=True)
+    (paks / "pakchunk0-Windows.pak").write_bytes(b"x")
+    (paks / "pakchunk0-Windows.sig").write_bytes(b"x")
+    b = root / "Shooter" / "Binaries" / "Win64"
+    b.mkdir(parents=True)
+    (b / "Shooter-Win64-Shipping.exe").write_bytes(b"MZ")
+    (root / "EasyAntiCheat").mkdir()
+    info = detect(root)
+    assert info.pak_signed and info.anticheat and info.readable
+    m = info.available_modes()
+    assert "imzalı" in m["dosya"] and m["hook"] and not m["ocr"]
+    assert info.recommended_mode() == "ocr"
